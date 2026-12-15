@@ -210,11 +210,59 @@
       </a-tooltip>
 
       <span
+        slot="file"
+        slot-scope="text, record"
+      >
+        <template v-if="record.fileName">
+          <a-tooltip :title="record.fileName">
+            <span>{{ record.fileName }}</span>
+          </a-tooltip>
+          <a-tag style="margin-left:4px">{{ formatFileSize(record.fileSize) }}</a-tag>
+          <a-tag
+            v-if="record.needLogin"
+            color="orange"
+          >需登录</a-tag>
+          <a @click="copyDownloadUrl(record)">{{ record.needLogin ? '复制下载页' : '复制直链' }}</a>
+        </template>
+        <span
+          v-else
+          style="color:#999"
+        >未上传</span>
+      </span>
+
+      <span
+        slot="downloadStats"
+        slot-scope="text, record"
+      >
+        <template v-if="record.fileName">
+          <a-tooltip :title="'最近下载：' + (record.lastDownloadTime ? getFormatDate(record.lastDownloadTime) : '暂无')">
+            <span>{{ record.downloadCount || 0 }} 次 / {{ record.uniqueIpCount || 0 }} IP</span>
+          </a-tooltip>
+        </template>
+        <span
+          v-else
+          style="color:#999"
+        >-</span>
+      </span>
+
+      <span
         slot="action"
         slot-scope="text, record"
       >
         <template>
           <a @click="handleEdit(record.fromSoftId, record.vkey)">编辑</a>
+          <a-divider type="vertical" />
+          <a-upload
+            action="/noop"
+            :showUploadList="false"
+            :beforeUpload="file => handleBeforeUpload(file, record)"
+          >
+            <a>{{ record.fileName ? '替换包' : '上传包' }}</a>
+          </a-upload>
+          <template v-if="record.fileName">
+            <a-divider type="vertical" />
+            <a @click="handleDeleteFile(record)">删包</a>
+          </template>
           <a-divider type="vertical" />
           <a @click="handleDelete(record.id)">删除</a>
         </template>
@@ -242,6 +290,8 @@ const columns = [
   { title: '更新模式', align: 'center', sorter: true, dataIndex: 'updType', width: '8%', scopedSlots: { customRender: 'updType' } },
   { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
   { title: '更新日志', align: 'center', sorter: true, dataIndex: 'updLog', width: '20%', scopedSlots: { customRender: 'longText' } },
+  { title: '安装包', align: 'center', dataIndex: 'fileName', width: '16%', scopedSlots: { customRender: 'file' } },
+  { title: '下载统计', align: 'center', dataIndex: 'downloadCount', width: '10%', scopedSlots: { customRender: 'downloadStats' } },
   { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
 ]
 
@@ -399,6 +449,92 @@ export default {
           }).catch(() => console.log('Oops errors!'))
         }
       })
+    },
+    handleBeforeUpload (file, record) {
+      this.uploadPackage(file, record)
+      return false
+    },
+    uploadPackage (file, record) {
+      if (!file || file.size === 0) {
+        this.$message.warning('文件为空或大小为 0')
+        return
+      }
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('versionId', record.id)
+      const hide = this.$message.loading('安装包上传中...', 0)
+      this.$http.post('/myauth/file/uploadVersionFile', formData, { timeout: 0 }).then(resJson => {
+        hide()
+        if (resJson && resJson.success) {
+          this.$message.success(resJson.msg || '上传成功')
+          this.getDataList()
+        } else {
+          this.$message.error((resJson && (resJson.msg || resJson.Msg)) || '上传失败')
+        }
+      }).catch(err => {
+        hide()
+        this.$message.error('上传失败：' + (err && err.message ? err.message : '网络异常'))
+      })
+    },
+    handleDeleteFile (record) {
+      const thisObj = this
+      this.$confirm({
+        title: '确认删除该版本的安装包吗?',
+        onOk () {
+          return thisObj.$http.post('/myauth/file/delVersionFile', { versionId: record.id }).then(resJson => {
+            if (resJson && resJson.success) {
+              thisObj.$message.success(resJson.msg || '删除成功')
+              thisObj.getDataList()
+            } else {
+              thisObj.$message.error((resJson && (resJson.msg || resJson.Msg)) || '删除失败')
+            }
+          })
+        }
+      })
+    },
+    copyDownloadUrl (record) {
+      // 公开软件复制安装包直链；需登录软件复制公开下载页链接（用户到页面选择软件登录后下载）
+      let url = record.needLogin ? record.downloadPageUrl : record.downloadUrl
+      if (!url) {
+        return
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        url = window.location.origin + (url.startsWith('/') ? url : '/' + url)
+      }
+      const done = () => this.$message.success('已复制直链：' + url)
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => this.fallbackCopy(url, done))
+      } else {
+        this.fallbackCopy(url, done)
+      }
+    },
+    fallbackCopy (text, done) {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      try {
+        document.execCommand('copy')
+        done()
+      } catch (e) {
+        this.$message.warning('复制失败，请手动复制：' + text)
+      }
+      document.body.removeChild(textarea)
+    },
+    formatFileSize (bytes) {
+      const size = Number(bytes || 0)
+      if (size < 1024) {
+        return size + ' B'
+      }
+      if (size < 1024 * 1024) {
+        return (size / 1024).toFixed(1) + ' KB'
+      }
+      if (size < 1024 * 1024 * 1024) {
+        return (size / 1024 / 1024).toFixed(1) + ' MB'
+      }
+      return (size / 1024 / 1024 / 1024).toFixed(2) + ' GB'
     },
     submitDelete (id, resolve, reject) {
       this.$http.post('/myauth/web/delVersion', { id }).then(resJson => {

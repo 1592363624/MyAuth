@@ -9,7 +9,7 @@ import defaultSettings from '@/config/defaultSettings'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
-const whiteList = ['Login', 'UpdateLog'] // no redirect whitelist
+const whiteList = ['Login', 'UpdateLog', 'Download'] // no redirect whitelist
 
 router.beforeEach((to, from, next) => {
   NProgress.start() // start progress bar

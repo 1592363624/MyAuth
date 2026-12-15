@@ -43,15 +43,23 @@ public class AdminAuthInterceptor extends BaseInterceptor {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
-        response.setHeader("Content-Type", "application/json; charset=utf-8");
-
         // ===== 公共解析（所有请求均执行）=====
-        String reqStr = MyUtils.getRequestPostStr(request);
+        // multipart 上传（如版本安装包）不能读取请求体：按 JSON 文本读流会破坏文件内容并占用大内存，
+        // 也不能把响应强制设为 application/json 以外的额外处理，这里只跳过 JSON 解析，鉴权照常执行。
+        String contentType = request.getContentType();
+        boolean isMultipart = contentType != null && contentType.toLowerCase().startsWith("multipart/");
         JSONObject jsonObject = new JSONObject(true);
-        if (!CheckUtils.isObjectEmpty(reqStr)) {
-            jsonObject = JSONObject.parseObject(reqStr);
+        if (!isMultipart) {
+            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            String reqStr = MyUtils.getRequestPostStr(request);
+            if (!CheckUtils.isObjectEmpty(reqStr)) {
+                jsonObject = JSONObject.parseObject(reqStr);
+            }
+            request.setAttribute("json", jsonObject);
+            log.info("接收->" + jsonObject.toJSONString());
+        } else {
+            log.info("接收->multipart 上传请求，跳过JSON解析");
         }
-        request.setAttribute("json", jsonObject);
 
         // 判断是否标注了 @NoEncryptNoSign
         if (handlerMethod.getMethodAnnotation(NoEncryptNoSign.class) != null) {
@@ -59,8 +67,6 @@ public class AdminAuthInterceptor extends BaseInterceptor {
         } else {
             request.setAttribute("NoEncryptNoSign", NoEncryptNoSignEnums.NO.getCode());
         }
-
-        log.info("接收->" + jsonObject.toJSONString());
 
         // ===== @AdminLogin 管理员鉴权 =====
         AdminLogin adminLogin = handlerMethod.getMethodAnnotation(AdminLogin.class);

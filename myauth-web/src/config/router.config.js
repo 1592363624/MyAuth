@@ -28,5 +28,11 @@ export const constantRouterMap = [
     path: '/Soft/getUpdateLog/',
     name: 'UpdateLog',
     component: () => import('@/views/InfoManage/SoftManage/UpdateLog')
+  },
+  // 软件下载（公开页面）
+  {
+    path: '/Soft/download',
+    name: 'Download',
+    component: () => import('@/views/InfoManage/SoftManage/Download')
   }
 ]

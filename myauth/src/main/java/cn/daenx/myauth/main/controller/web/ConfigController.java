@@ -48,8 +48,13 @@ public class ConfigController {
             return Result.error("参数错误");
         }
         if (CheckUtils.isObjectEmpty(config.getSeoTitle()) && CheckUtils.isObjectEmpty(config.getSeoKeywords()) && CheckUtils.isObjectEmpty(config.getSeoDescription())
-                && CheckUtils.isObjectEmpty(config.getOpenApiKey())) {
+                && CheckUtils.isObjectEmpty(config.getOpenApiKey())
+                && CheckUtils.isObjectEmpty(config.getDlDir()) && CheckUtils.isObjectEmpty(config.getDlUrlPrefix())
+                && CheckUtils.isObjectEmpty(config.getDlPageBase()) && CheckUtils.isObjectEmpty(config.getDlTicketTtl())) {
             return Result.error("参数不能全部为空");
+        }
+        if (config.getDlTicketTtl() != null && config.getDlTicketTtl() <= 0) {
+            return Result.error("下载票据有效期必须大于0秒");
         }
         return configService.editConfig(config);
     }

@@ -7,6 +7,7 @@ import cn.daenx.myauth.util.MyUtils;
 import cn.daenx.myauth.base.vo.MyPage;
 import cn.daenx.myauth.base.vo.Result;
 import cn.daenx.myauth.main.service.ISoftService;
+import cn.daenx.myauth.main.service.VersionFileService;
 import cn.daenx.myauth.util.RedisUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -51,6 +52,8 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
     private MsgMapper msgMapper;
     @Resource
     private PlogMapper plogMapper;
+    @Resource
+    private VersionFileService versionFileService;
 
     /**
      * 获取软件列表
@@ -82,6 +85,9 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
     public Result addSoft(Soft soft) {
         soft.setAddTime(Integer.valueOf(MyUtils.getTimeStamp()));
         soft.setSkey(MyUtils.getUUID(true));
+        if (soft.getDownloadAuth() == null) {
+            soft.setDownloadAuth(0);
+        }
         int num = softMapper.insert(soft);
         if (num <= 0) {
             return Result.error("添加失败");
@@ -134,6 +140,8 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
             redisUtil.del("id:version:" + version.getId());
         }
         versionMapper.delete(versionLambdaQueryWrapper);
+        // 清理该软件所有版本的安装包（记录 + 磁盘文件）
+        versionFileService.deleteBySoftId(soft.getId());
         //删除卡密表
         LambdaQueryWrapper<Card> cardLambdaQueryWrapper = new LambdaQueryWrapper<>();
         cardLambdaQueryWrapper.eq(Card::getFromSoftId, soft.getId());

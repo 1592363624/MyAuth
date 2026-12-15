@@ -53,6 +53,33 @@ public class SoftApiController {
     private IStorageService storageService;
     @Resource
     private FeatureSignKeyService featureSignKeyService;
+    @Resource
+    private DownloadService downloadService;
+
+    /**
+     * 获取安装包下载链接（已登录用户）
+     *
+     * data.ver 可选：指定版本号；不传则取有安装包的最新启用版本。
+     * 若软件开启「需登录下载」，返回的 downloadUrl 会附带短期 ticket，可直接下载。
+     */
+    @SoftValidated
+    @VersionValidated
+    @DataDecrypt
+    @SignValidated
+    @UserLogin
+    @BanValidated(is_ip = true, is_device_code = true, is_user = true)
+    @PostMapping("getDownloadUrl")
+    public Result getDownloadUrl(HttpServletRequest request) {
+        JSONObject jsonObject = (JSONObject) request.getAttribute("json");
+        Soft soft = (Soft) request.getAttribute("obj_soft");
+        User user = (User) request.getAttribute("obj_user");
+        String ver = null;
+        JSONObject data = jsonObject.getJSONObject("data");
+        if (data != null) {
+            ver = data.getString("ver");
+        }
+        return downloadService.getDownloadUrlForUser(soft, user, ver);
+    }
 
     /**
      * 初始化软件

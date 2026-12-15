@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * 异常处理器
@@ -83,6 +84,17 @@ public class MyExceptionHandle {
     public Result<?> NullPointerException(NullPointerException e) {
         log.error("内部错误：空指针异常", e);
         return Result.error("内部错误：空指针异常");
+    }
+
+    /**
+     * 上传文件超过大小限制
+     * @param e MaxUploadSizeExceededException
+     * @return Result
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<?> maxUploadSizeExceeded(MaxUploadSizeExceededException e) {
+        log.error("上传文件超过大小限制", e);
+        return Result.error("上传文件超过大小限制");
     }
 
     /**

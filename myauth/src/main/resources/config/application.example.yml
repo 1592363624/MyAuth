@@ -145,3 +145,11 @@ spring:
 # 加密token的秘钥，长度必须为16位，仅支持英文和数字，不支持特殊符号和中文，不能以0开始
 # 建议通过环境变量 MYAUTH_GEN_KEY 注入，避免硬编码
 genKey: ${MYAUTH_GEN_KEY:1234567890123456}
+
+# 说明：版本安装包存储目录、下载接口前缀、下载页地址、票据有效期属于非密钥运行配置，
+# 统一在后台「系统设置 → 下载设置」维护（ma_config），不要写进本文件/GitHub Secret。
+# 上传大小默认 1024MB 已内置 jar；如需覆盖，在已有 spring 节点下追加：
+#   servlet:
+#     multipart:
+#       max-file-size: 1024MB
+#       max-request-size: 1024MB

@@ -3,6 +3,7 @@ package cn.daenx.myauth.main.service.impl;
 import cn.daenx.myauth.main.entity.*;
 import cn.daenx.myauth.main.mapper.*;
 import cn.daenx.myauth.main.service.IVersionService;
+import cn.daenx.myauth.main.service.VersionFileService;
 import cn.daenx.myauth.util.CheckUtils;
 import cn.daenx.myauth.util.MyUtils;
 import cn.daenx.myauth.util.RedisUtil;
@@ -46,6 +47,61 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
     private PlogMapper plogMapper;
     @Resource
     private RedisUtil redisUtil;
+    @Resource
+    private VersionFileService versionFileService;
+
+    /**
+     * 把安装包信息写入更新检测返回的 JSON 对象（无文件时置空，保证字段稳定）
+     */
+    private void putFileFields(JSONObject jsonObject, Map<String, Object> fileView) {
+        if (fileView != null) {
+            boolean needLogin = Boolean.TRUE.equals(fileView.get("needLogin"));
+            jsonObject.put("fileName", fileView.get("fileName"));
+            jsonObject.put("fileSize", fileView.get("fileSize"));
+            jsonObject.put("fileSha256", fileView.get("sha256"));
+            jsonObject.put("needLogin", needLogin);
+            // 需登录下载的软件不返回裸直链，客户端应调用 /soft/getDownloadUrl 获取带票据链接，或引导到下载页
+            jsonObject.put("downloadUrl", needLogin ? "" : fileView.get("downloadUrl"));
+            jsonObject.put("downloadPageUrl", fileView.get("downloadPageUrl") == null ? "" : fileView.get("downloadPageUrl"));
+        } else {
+            jsonObject.put("fileName", "");
+            jsonObject.put("fileSize", 0L);
+            jsonObject.put("fileSha256", "");
+            jsonObject.put("needLogin", false);
+            jsonObject.put("downloadUrl", "");
+            jsonObject.put("downloadPageUrl", "");
+        }
+    }
+
+    /**
+     * 给版本实体补全安装包信息
+     */
+    private void attachFile(Version version) {
+        if (version == null) {
+            return;
+        }
+        Map<String, Object> view = versionFileService.getViewByVersionId(version.getId());
+        applyFileView(version, view);
+    }
+
+    private void applyFileView(Version version, Map<String, Object> view) {
+        if (version == null || view == null) {
+            return;
+        }
+        version.setFileName((String) view.get("fileName"));
+        Object size = view.get("fileSize");
+        version.setFileSize(size == null ? null : ((Number) size).longValue());
+        version.setFileSha256((String) view.get("sha256"));
+        version.setDownloadUrl((String) view.get("downloadUrl"));
+        version.setNeedLogin(Boolean.TRUE.equals(view.get("needLogin")));
+        version.setDownloadPageUrl((String) view.get("downloadPageUrl"));
+        Object count = view.get("downloadCount");
+        version.setDownloadCount(count == null ? 0L : ((Number) count).longValue());
+        Object uniqueIp = view.get("uniqueIpCount");
+        version.setUniqueIpCount(uniqueIp == null ? 0L : ((Number) uniqueIp).longValue());
+        Object last = view.get("lastDownloadTime");
+        version.setLastDownloadTime(last == null ? null : ((Number) last).intValue());
+    }
 
     /**
      * 检测版本更新，根据vkey
@@ -67,6 +123,11 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
         versionLambdaQueryWrapper.eq(Version::getFromSoftId, version.getFromSoftId());
         versionLambdaQueryWrapper.orderBy(true, false, Version::getVer);
         List<Version> versionList = versionMapper.selectList(versionLambdaQueryWrapper);
+        List<Integer> versionIds = new ArrayList<>();
+        for (Version v : versionList) {
+            versionIds.add(v.getId());
+        }
+        Map<Integer, Map<String, Object>> fileViews = versionFileService.findViewsByVersionIds(versionIds);
         JSONArray jsonArray = new JSONArray();
         for (Version version1 : versionList) {
             JSONObject jsonObject = new JSONObject();
@@ -75,6 +136,7 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
             jsonObject.put("updTime", version1.getUpdTime());
             jsonObject.put("updType", version1.getUpdType());
             jsonObject.put("status", version1.getStatus());
+            putFileFields(jsonObject, fileViews.get(version1.getId()));
             jsonArray.add(jsonObject);
             if (version1.getVer().equals(version.getVer())) {
                 break;
@@ -105,11 +167,13 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
         }
         JSONArray jsonArray = new JSONArray();
         JSONObject jsonObject = new JSONObject();
-        jsonObject.put("ver", versionList.get(0).getVer());
-        jsonObject.put("updLog", versionList.get(0).getUpdLog());
-        jsonObject.put("updTime", versionList.get(0).getUpdTime());
-        jsonObject.put("updType", versionList.get(0).getUpdType());
-        jsonObject.put("status", versionList.get(0).getStatus());
+        Version newest = versionList.get(0);
+        jsonObject.put("ver", newest.getVer());
+        jsonObject.put("updLog", newest.getUpdLog());
+        jsonObject.put("updTime", newest.getUpdTime());
+        jsonObject.put("updType", newest.getUpdType());
+        jsonObject.put("status", newest.getStatus());
+        putFileFields(jsonObject, versionFileService.getViewByVersionId(newest.getId()));
         jsonArray.add(jsonObject);
         JSONObject jsonObject1 = new JSONObject();
         jsonObject1.put("list", jsonArray);
@@ -141,11 +205,17 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
             page.setOrders(myPage.getOrders());
         }
         IPage<Version> versionPage = versionMapper.selectPage(page, getQwVersion(versionC));
+        List<Integer> pageVersionIds = new ArrayList<>();
         for (int i = 0; i < versionPage.getRecords().size(); i++) {
             Soft obj = (Soft) redisUtil.get("id:soft:" + versionPage.getRecords().get(i).getFromSoftId());
             if (!CheckUtils.isObjectEmpty(obj)) {
                 versionPage.getRecords().get(i).setFromSoftName(obj.getName());
             }
+            pageVersionIds.add(versionPage.getRecords().get(i).getId());
+        }
+        Map<Integer, Map<String, Object>> fileViews = versionFileService.findViewsByVersionIds(pageVersionIds);
+        for (Version version : versionPage.getRecords()) {
+            applyFileView(version, fileViews.get(version.getId()));
         }
         return Result.ok("获取成功", versionPage);
     }
@@ -181,6 +251,7 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
         if (CheckUtils.isObjectEmpty(newVersion)) {
             return Result.error("查询失败，未找到");
         }
+        attachFile(newVersion);
         return Result.ok("查询成功", newVersion);
     }
 
@@ -290,6 +361,8 @@ public class VersionServiceImpl extends ServiceImpl<VersionMapper, Version> impl
         }
         //删除版本表
         versionMapper.deleteById(version);
+        //删除版本安装包（记录 + 磁盘文件）
+        versionFileService.deleteByVersionId(version.getId());
         //删除用户表
         LambdaQueryWrapper<User> userLambdaQueryWrapper = new LambdaQueryWrapper<>();
         userLambdaQueryWrapper.eq(User::getFromVerId, version.getId());

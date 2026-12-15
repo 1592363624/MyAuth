@@ -33,17 +33,17 @@ public class MyInterceptorConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         // 第1个：请求解析 + 管理员鉴权
         registry.addInterceptor(adminAuthInterceptor())
-                .addPathPatterns("/soft/**", "/web/**")
+                .addPathPatterns("/soft/**", "/web/**", "/file/**")
                 .excludePathPatterns("/test/**")
                 .order(1);
         // 第2个：API 合法性验证（软件/版本/解密/用户/签名）
         registry.addInterceptor(apiValidateInterceptor())
-                .addPathPatterns("/soft/**", "/web/**")
+                .addPathPatterns("/soft/**", "/web/**", "/file/**")
                 .excludePathPatterns("/test/**")
                 .order(2);
         // 第3个：封禁检查
         registry.addInterceptor(banCheckInterceptor())
-                .addPathPatterns("/soft/**", "/web/**")
+                .addPathPatterns("/soft/**", "/web/**", "/file/**")
                 .excludePathPatterns("/test/**")
                 .order(3);
     }

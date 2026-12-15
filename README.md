@@ -149,7 +149,64 @@ SSH 步骤（步骤 9）的 PowerShell 脚本保证"更新后项目不会雪崩"
 
 ---
 
-## 七、本地开发与生产的关系
+## 七、版本安装包上传、下载统计与登录验证下发
+
+后台「软件管理 → 版本管理」支持为每个版本上传安装包（上传 / 替换 / 删除 / 复制链接）；安装包下载统一走后端下载接口（流式输出、支持 Range 断点续传、自动计数），并可**按软件**配置是否需终端用户登录才能下载。
+
+### 1. 下载模式（软件管理 → 编辑 → 下载验证）
+
+| downloadAuth | 行为 |
+| --- | --- |
+| 0 = 公开下载 | 任何人拿到安装包链接即可下载，下载会计数 |
+| 1 = 需登录下载 | 裸链接返回 401；必须通过公开下载页用该软件账号（密码或卡密）登录换取短期票据，或由已登录客户端调用 `/soft/getDownloadUrl` 获取带票据的临时链接 |
+
+- 公开下载页：`https://你的域名/#/Soft/download`（可按软件选择后查看版本列表并下载；带 `?skey=xxx` 可预选软件）；
+- 票据默认有效期 3600 秒（后台「系统设置 → 安装包下载设置 → 票据有效期」），绑定软件 + 账号，过期需重新登录/申请；
+- 下载统计：版本列表显示「下载次数 / 独立 IP 数」，悬停可见最近下载时间；统计来自 `ma_version_download_log` 明细表聚合；仅从 0 字节开始的 GET 计一次，Range 续传不重复计数；
+- 客户端更新接口 `/soft/checkUpdate`、`/soft/getNewVersion` 返回 `fileName`、`fileSize`、`fileSha256`、`needLogin`、`downloadUrl`（需登录软件为空）、`downloadPageUrl`；
+- 新增 SDK 接口 `POST /soft/getDownloadUrl`（需用户已登录，`data.ver` 可选）：返回有安装包的最新启用版本（或指定版本）的 `downloadUrl`，需登录软件自动附带 ticket。
+
+### 2. 运行配置（后台「系统设置 → 安装包下载设置」，不改 GitHub Secret）
+
+非密钥配置已全部从 yml 移入 `ma_config`，在后台「系统管理 → 系统设置」页面修改，保存即生效（无需改 `BACKEND_CONFIG_YML`、无需重新部署）：
+
+| 设置项 | 字段 | 默认值 | 生产建议 |
+| --- | --- | --- | --- |
+| 存储目录 | `dl_dir` | `./files`（相对 Java 进程工作目录） | `C:/wwwroot/myauth/files`（jar 外部目录，CI 不覆盖；修改后历史文件需手动迁移） |
+| 下载接口前缀 | `dl_url_prefix` | `/myauth/dl/file/` | `https://my.52shell.ltd/myauth/dl/file/`（SDK 直接使用） |
+| 下载页地址前缀 | `dl_page_base` | `/` | `https://my.52shell.ltd/` |
+| 票据有效期(秒) | `dl_ticket_ttl` | `3600` | 按需调整 |
+
+- 上传大小限制（`spring.servlet.multipart` 1024MB）已内置 jar，无需改 Secret；仅在需要覆盖时写外部配置。
+- GitHub Secret `BACKEND_CONFIG_YML` 只保留真正的密钥/环境配置（DB、Redis、邮件、genKey、`profiles.active: prod` 等），新增功能不再需要改它。
+
+### 3. Nginx 配置
+
+下载已改为走已有 `/myauth/` 反向代理，**不再需要 `/download/` 静态目录**（如之前按旧方案加过可删除）。只需保证上传/下载大文件不被拦截：
+
+```nginx
+client_max_body_size 1024m;
+proxy_read_timeout 600s;
+proxy_send_timeout 600s;
+# 可选：流式下载不落 Nginx 临时缓冲，降低磁盘 IO
+proxy_buffering off;
+```
+
+### 4. 数据库
+
+- 服务启动会自动创建 `ma_version_file`、`ma_version_download_log`，自动为 `ma_soft` 补充 `download_auth` 列，并为 `ma_config` 补充 `dl_dir / dl_url_prefix / dl_page_base / dl_ticket_ttl` 列（均幂等）；
+- 若数据库账号无 DDL 权限，手动执行 `myauth/src/main/resources/db/version_file_migration.sql`。
+
+### 5. 注意
+
+- 上传文件保存在「系统设置 → 存储目录」（`dl_dir`），不在 CI 覆盖范围内（流水线只覆盖 jar、`config/application.yml`、`dist`），重新部署不会丢失安装包；
+- 磁盘文件名为 `版本号-随机8位.扩展名`，下载响应使用原始文件名（`Content-Disposition`）；
+- 上传与删除需管理员登录态（请求头 `token`）；公开下载页与下载接口为公开路径，不经过管理员鉴权拦截器；
+- 删除安装包/版本/软件时，会同步清理磁盘文件与下载日志。
+
+---
+
+## 八、本地开发与生产的关系
 
 - 本地开发：`myauth-web` 的 `main.js` 在开发环境使用 `.env` 的本地地址，生产环境才读取 `serverConfig.json`。
 - 本地真实配置文件（`config/application.yml`、`serverConfig.json`）已被 `.gitignore` 忽略，**不会入库、不会泄露**。

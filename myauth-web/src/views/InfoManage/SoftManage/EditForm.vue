@@ -44,6 +44,17 @@
         </a-form-model-item>
 
         <a-form-model-item
+          label="下载验证"
+          prop="downloadAuth"
+          extra="需登录下载时，必须使用本软件的终端用户账号登录后才能下载安装包"
+        >
+          <a-select v-model="entity.downloadAuth">
+            <a-select-option :key="0">公开下载</a-select-option>
+            <a-select-option :key="1">需登录下载</a-select-option>
+          </a-select>
+        </a-form-model-item>
+
+        <a-form-model-item
           label="数据加密密钥"
           prop="genKey"
           extra="仅支持英文和数字,长度必须为16位"
@@ -172,7 +183,8 @@ export default {
         heartTime: [{ required: true, message: '必填' }],
         signTime: [{ required: true, message: '必填' }],
         register: [{ required: true, message: '必填' }],
-        maxOnlineCount: [{ required: true, message: '必填' }]
+        maxOnlineCount: [{ required: true, message: '必填' }],
+        downloadAuth: [{ required: true, message: '必填' }]
       },
       title: '编辑软件'
     }
@@ -180,7 +192,7 @@ export default {
   methods: {
     init () {
       this.visible = true
-      this.entity = {}
+      this.entity = { downloadAuth: 0 }
       this.$nextTick(() => {
         this.$refs.form.clearValidate()
       })
@@ -192,6 +204,9 @@ export default {
         this.$http.post('/myauth/web/getSoft', { id }).then(resJson => {
           if (resJson.success) {
             this.entity = resJson.result
+            if (this.entity.downloadAuth == null) {
+              this.entity.downloadAuth = 0
+            }
           } else {
             this.$message.error(resJson.msg)
           }

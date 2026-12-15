@@ -1,6 +1,11 @@
 spring:
   profiles:
     active: dev
+  servlet:
+    multipart:
+      # 版本安装包上传大小限制（非密钥默认值，内置在此；外部配置可按需覆盖）
+      max-file-size: 1024MB
+      max-request-size: 1024MB
 
 # 排序字段黑名单：这些字段是虚拟字段（对应实体 @TableField(exist=false)），数据库表中不存在对应列，
 # 若作为排序字段拼接进 ORDER BY 会导致 SQL 报错，故禁止对其排序（多个用英文逗号隔开）

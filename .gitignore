@@ -47,3 +47,5 @@ myauth-web/public/serverConfig.json
 # 强制提交配置模板文件（即使同名真实文件被忽略，模板仍需入库）
 !myauth/src/main/resources/config/application.example.yml
 !myauth-web/public/serverConfig.example.json
+.workbuddy/
+.workbuddy-ai/

@@ -78,4 +78,9 @@ public class Soft extends Model {
      */
     private Integer kickLogin;
 
+    /**
+     * 下载验证：0=公开下载，1=需终端用户登录后下载
+     */
+    private Integer downloadAuth;
+
 }

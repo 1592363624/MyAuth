@@ -34,6 +34,9 @@ public class MyResponseBodyAdvice implements ResponseBodyAdvice {
 
     @Override
     public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType selectedContentType, Class selectedConverterType, ServerHttpRequest request, ServerHttpResponse response) {
+        if (body == null) {
+            return null;
+        }
         //一般情况下，如果body不是我们返回的Result类型，而是LinkedHashMap类型，说明报错了，例如路由不存在之类的
         if(body.getClass().equals(LinkedHashMap.class)){
             LinkedHashMap linkedHashMap = (LinkedHashMap) body;
@@ -56,6 +59,10 @@ public class MyResponseBodyAdvice implements ResponseBodyAdvice {
         //如果不是开放API，那么返回结果需要加签，具体要不要加密在于软件的genStatus，在这里实现全局拦截返回结果并修改后放行
         if (NoEncryptNoSignEnums.NO.getCode().equals(NoEncryptNoSign)) {
             Soft soft = (Soft) httpServletRequest.getAttribute("obj_soft");
+            // 未经过拦截器或未注入 obj_soft 的请求（如 multipart 解析异常）缺少签名上下文，直接原样返回，避免空指针
+            if (soft == null || !(body instanceof Result)) {
+                return body;
+            }
             Result result = (Result) body;
             JSONObject retJson = (JSONObject) result.getResult();
             if (retJson != null) {

@@ -58,5 +58,59 @@ public class Version extends Model {
      */
     private Integer status;
 
+    /**
+     * 安装包原始文件名（来自 ma_version_file，非数据库字段）
+     */
+    @TableField(exist = false)
+    private String fileName;
+
+    /**
+     * 安装包大小（字节）
+     */
+    @TableField(exist = false)
+    private Long fileSize;
+
+    /**
+     * 安装包 SHA-256
+     */
+    @TableField(exist = false)
+    private String fileSha256;
+
+    /**
+     * 安装包下载直链
+     */
+    @TableField(exist = false)
+    private String downloadUrl;
+
+    /**
+     * 该软件下载是否需要终端用户登录
+     */
+    @TableField(exist = false)
+    private Boolean needLogin;
+
+    /**
+     * 公开下载页地址
+     */
+    @TableField(exist = false)
+    private String downloadPageUrl;
+
+    /**
+     * 下载次数（汇总统计）
+     */
+    @TableField(exist = false)
+    private Long downloadCount;
+
+    /**
+     * 独立 IP 数（汇总统计）
+     */
+    @TableField(exist = false)
+    private Long uniqueIpCount;
+
+    /**
+     * 最近下载时间戳（秒）
+     */
+    @TableField(exist = false)
+    private Integer lastDownloadTime;
+
 
 }

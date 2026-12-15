@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("MyAuth 授权中心 API")
                         .description("MyAuth 网络验证系统接口文档")
-                        .version("v1.1.5")
+                        .version("v1.2.0")
                         .contact(new Contact().name("DaenMax")));
     }
 }

@@ -46,4 +46,24 @@ public class Config extends Model {
     private Integer selfUseCkeyStatus;
 
     private Integer selfUnbindStatus;
+
+    /**
+     * 安装包本地存储目录
+     */
+    private String dlDir;
+
+    /**
+     * 安装包下载接口前缀
+     */
+    private String dlUrlPrefix;
+
+    /**
+     * 公开下载页站点根地址前缀
+     */
+    private String dlPageBase;
+
+    /**
+     * 登录下载票据有效期（秒）
+     */
+    private Integer dlTicketTtl;
 }
