@@ -1,7 +1,7 @@
 <template>
   <!-- <a-modal
     :title="this.title"
-    width="80%"
+    width="960px"
     :visible="visible"
     @ok="()=>{this.visible=false}"
     @cancel="()=>{this.visible=false}"
@@ -132,7 +132,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:1000}"
+      :scroll="{ x: 1165 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -201,14 +201,14 @@ import RunJsTest from './RunJsTest.vue'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '函数名称', align: 'center', sorter: true, dataIndex: 'jsFun', width: '8%' },
-  { title: '函数内容', align: 'center', sorter: true, dataIndex: 'jsContent', width: '10%', scopedSlots: { customRender: 'longText' } },
-  { title: '更新时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '10%', scopedSlots: { customRender: 'time' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: '10%', scopedSlots: { customRender: 'longText' } },
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '函数名称', align: 'center', sorter: true, dataIndex: 'jsFun', width: 160 },
+  { title: '函数内容', align: 'center', sorter: true, dataIndex: 'jsContent', width: 220, scopedSlots: { customRender: 'longText' } },
+  { title: '更新时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: 200, scopedSlots: { customRender: 'longText' } },
 
-  { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 170, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

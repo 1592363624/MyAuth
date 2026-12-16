@@ -176,7 +176,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1295 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -248,14 +248,14 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: '8%' },
-  { title: '上报类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '上报内容', align: 'center', sorter: true, dataIndex: 'content', width: '8%' },
-  { title: '上报IP', align: 'center', sorter: true, dataIndex: 'ip', width: '8%' },
-  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: '10%', scopedSlots: { customRender: 'longText' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: 110 },
+  { title: '上报类型', align: 'center', sorter: true, dataIndex: 'type', width: 110 },
+  { title: '上报内容', align: 'center', sorter: true, dataIndex: 'content', width: 220, scopedSlots: { customRender: 'longText' } },
+  { title: '上报IP', align: 'center', sorter: true, dataIndex: 'ip', width: 130 },
+  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: 200, scopedSlots: { customRender: 'longText' } }
   // { title: '操作', dataIndex: 'action', align:'center', scopedSlots: { customRender: 'action' } }
 ]
 

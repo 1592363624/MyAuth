@@ -18,6 +18,8 @@ import './permission' // permission control
 import './utils/filter' // global filter
 import operatorPlugin from './utils/plugin/operator-plugin'
 import TimeHelper from '@/utils/helper/TimeHelper'
+// 全局样式（含弹窗/表格/搜索区等通用布局与多端适配规则），对所有路由生效
+import '@/components/global.less'
 
 import moment from 'moment'
 import axios from 'axios'

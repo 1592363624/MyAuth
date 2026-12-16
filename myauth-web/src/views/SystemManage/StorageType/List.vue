@@ -94,7 +94,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 600 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -158,10 +158,10 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '关键词', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 180 },
+  { title: '关键词', align: 'center', sorter: true, dataIndex: 'type', width: 180 },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 100, scopedSlots: { customRender: 'status' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 120, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

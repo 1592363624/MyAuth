@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :title="this.title"
-    width="40%"
+    width="600px"
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="handleSubmit"
@@ -34,12 +34,12 @@
           label="秒数"
           prop="seconds"
         >
-          <a-input-group compact>
+          <div class="time-group">
             <a-input-number
               v-model="entity.seconds"
               :min="-1"
             />
-            <div style="margin:5px">快捷选择：</div>
+            <div class="quick-tip">快捷选择：</div>
 
             <a-input-number
               v-model="timeValue"
@@ -48,7 +48,7 @@
             <a-select
               allowClear
               v-model="timeType"
-              style="width:80px"
+              class="time-type-select"
             >
               <a-select-option :key="1">分钟</a-select-option>
               <a-select-option :key="2">小时</a-select-option>
@@ -60,10 +60,9 @@
             </a-select>
             <a-button
               type="primary"
-              style="margin-left:5px"
               @click="creatTimesapn"
             >生成</a-button>
-          </a-input-group>
+          </div>
         </a-form-model-item>
         <a-form-model-item
           label="点数"
@@ -223,3 +222,24 @@ export default {
   }
 }
 </script>
+
+<style lang="less" scoped>
+.time-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  .ant-input-number {
+    width: 110px;
+  }
+
+  .quick-tip {
+    white-space: nowrap;
+  }
+
+  .time-type-select {
+    width: 110px;
+  }
+}
+</style>

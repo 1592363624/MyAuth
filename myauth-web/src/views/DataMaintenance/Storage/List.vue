@@ -145,7 +145,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:1000}"
+      :scroll="{ x: 1125 }"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
       @change="handleTableChange"
       :bordered="true"
@@ -210,13 +210,13 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '所属存储类型', align: 'center', sorter: true, dataIndex: 'fromStorageTypeName', width: '8%' },
-  { title: '内容', align: 'center', sorter: true, dataIndex: 'content', width: '25%' },
-  { title: '次数', align: 'center', sorter: true, dataIndex: 'number', width: '8%' },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', scopedSlots: { customRender: 'longText' } },
-  { title: '操作', dataIndex: 'action', align: 'center', width: '250px', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '所属存储类型', align: 'center', sorter: true, dataIndex: 'fromStorageTypeName', width: 150 },
+  { title: '内容', align: 'center', sorter: true, dataIndex: 'content', width: 260, scopedSlots: { customRender: 'longText' } },
+  { title: '次数', align: 'center', sorter: true, dataIndex: 'number', width: 85 },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 120, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

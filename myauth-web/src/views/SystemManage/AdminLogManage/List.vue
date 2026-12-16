@@ -111,7 +111,7 @@
               <a-input-number
                 v-model="queryParam.addTime"
                 placeholder="变动时间戳"
-                style="width:150px;"
+                style="width:100%;"
               />
             </a-form-model-item>
           </a-col>
@@ -154,7 +154,7 @@
       :pagination="pagination"
       :loading="loading"
       @change="handleTableChange"
-      :scroll="{x:1000}"
+      :scroll="{ x: 915 }"
       :bordered="true"
       size="small"
     >
@@ -220,12 +220,12 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '变动余额', align: 'center', sorter: true, dataIndex: 'money', width: '8%' },
-  { title: '变动后的余额', align: 'center', sorter: true, dataIndex: 'afterMoney', width: '8%' },
-  { title: '变动账号ID', align: 'center', sorter: true, dataIndex: 'adminId', width: '8%' },
-  { title: '描述信息', align: 'center', sorter: true, dataIndex: 'data' }
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 100 },
+  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '变动余额', align: 'center', sorter: true, dataIndex: 'money', width: 110 },
+  { title: '变动后的余额', align: 'center', sorter: true, dataIndex: 'afterMoney', width: 130 },
+  { title: '变动账号ID', align: 'center', sorter: true, dataIndex: 'adminId', width: 110 },
+  { title: '描述信息', align: 'center', sorter: true, dataIndex: 'data', width: 300 }
 
   // { title: '操作', dataIndex: 'action', align:'center', scopedSlots: { customRender: 'action' } }
 ]

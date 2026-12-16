@@ -129,7 +129,7 @@
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
       @change="handleTableChange"
       :bordered="true"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1100 }"
       size="small"
     >
       <span
@@ -254,12 +254,12 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '发送类型', align: 'center', sorter: true, dataIndex: 'sendType', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '发送开关', align: 'center', sorter: true, dataIndex: 'sendSwitch', width: '8%', scopedSlots: { customRender: 'sendSwitch' } },
-  { title: '主题', align: 'center', sorter: true, dataIndex: 'sendTheme', width: '15%' },
-  { title: '标题', align: 'center', sorter: true, dataIndex: 'sendTitle', width: '15%' },
-  { title: '模板', align: 'center', sorter: true, dataIndex: 'sendTemplates', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '操作', dataIndex: 'action', align: 'left', scopedSlots: { customRender: 'action' } }
+  { title: '发送类型', align: 'center', sorter: true, dataIndex: 'sendType', width: 160, scopedSlots: { customRender: 'longText' } },
+  { title: '发送开关', align: 'center', sorter: true, dataIndex: 'sendSwitch', width: 110, scopedSlots: { customRender: 'sendSwitch' } },
+  { title: '主题', align: 'center', sorter: true, dataIndex: 'sendTheme', width: 200 },
+  { title: '标题', align: 'center', sorter: true, dataIndex: 'sendTitle', width: 200 },
+  { title: '模板', align: 'center', sorter: true, dataIndex: 'sendTemplates', width: 220, scopedSlots: { customRender: 'longText' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 150, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

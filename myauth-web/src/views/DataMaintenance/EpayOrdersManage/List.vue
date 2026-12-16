@@ -174,7 +174,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:1000}"
+      :scroll="{ x: 1530 }"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
       @change="handleTableChange"
       :bordered="true"
@@ -251,16 +251,16 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '支付平台订单号', align: 'center', sorter: true, dataIndex: 'tradeNo', width: '8%' },
-  { title: '商户订单号', align: 'center', sorter: true, dataIndex: 'outTradeNo', width: '8%' },
-  { title: '商品名称', align: 'center', sorter: true, dataIndex: 'name', width: '8%' },
-  { title: '支付类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '创建订单时间', align: 'center', sorter: true, dataIndex: 'addtime', width: '8%' },
-  { title: '完成交易时间', align: 'center', sorter: true, dataIndex: 'endtime', width: '8%' },
-  { title: '商品金额', align: 'center', sorter: true, dataIndex: 'money', width: '8%' },
-  { title: '支付状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '创建订单管理员Id', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: '8%' },
-  { title: '操作', dataIndex: 'action', align: 'center', width: '250px', scopedSlots: { customRender: 'action' } }
+  { title: '支付平台订单号', align: 'center', sorter: true, dataIndex: 'tradeNo', width: 200 },
+  { title: '商户订单号', align: 'center', sorter: true, dataIndex: 'outTradeNo', width: 200 },
+  { title: '商品名称', align: 'center', sorter: true, dataIndex: 'name', width: 160 },
+  { title: '支付类型', align: 'center', sorter: true, dataIndex: 'type', width: 100 },
+  { title: '创建订单时间', align: 'center', sorter: true, dataIndex: 'addtime', width: 165 },
+  { title: '完成交易时间', align: 'center', sorter: true, dataIndex: 'endtime', width: 165 },
+  { title: '商品金额', align: 'center', sorter: true, dataIndex: 'money', width: 100 },
+  { title: '支付状态', align: 'center', sorter: true, dataIndex: 'status', width: 100, scopedSlots: { customRender: 'status' } },
+  { title: '创建订单管理员Id', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 140 },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 150, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

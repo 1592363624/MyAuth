@@ -2,7 +2,7 @@
   <div>
     <a-modal
       :title="this.title"
-      width="40%"
+      width="600px"
       :visible="visible"
       :confirmLoading="confirmLoading"
       @ok="handleSubmit"
@@ -83,7 +83,7 @@
     </a-modal>
     <a-modal
       title="配置编辑"
-      width="30%"
+      width="520px"
       :visible="configVisible"
       @ok="subConfig"
       @cancel="()=>{this.configVisible=false}"

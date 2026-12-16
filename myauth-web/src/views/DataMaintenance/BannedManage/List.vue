@@ -141,7 +141,7 @@
       :pagination="pagination"
       :loading="loading"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
-      :scroll="{x:1000}"
+      :scroll="{ x: 1170 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -209,13 +209,13 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '封禁对象', align: 'center', sorter: true, dataIndex: 'value', width: '8%' },
-  { title: '封禁原因', align: 'center', sorter: true, dataIndex: 'why', width: '8%' },
-  { title: '封禁添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '15%', scopedSlots: { customRender: 'time' } },
-  { title: '封禁到期时间', align: 'center', sorter: true, dataIndex: 'toTime', width: '15%', scopedSlots: { customRender: 'time' } },
-  { title: '封禁类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%', scopedSlots: { customRender: 'type' } },
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '封禁对象', align: 'center', sorter: true, dataIndex: 'value', width: 180 },
+  { title: '封禁原因', align: 'center', sorter: true, dataIndex: 'why', width: 220 },
+  { title: '封禁添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '封禁到期时间', align: 'center', sorter: true, dataIndex: 'toTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '封禁类型', align: 'center', sorter: true, dataIndex: 'type', width: 100, scopedSlots: { customRender: 'type' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 120, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

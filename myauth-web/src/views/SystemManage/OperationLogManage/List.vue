@@ -93,7 +93,7 @@
               <a-input
                 v-model="queryParam.operationType"
                 placeholder="操作内容"
-                style="width:150px;"
+                style="width:100%;"
                 @change="debounceSearch"
                 @pressEnter="getDataList"
               />
@@ -133,7 +133,7 @@
       :pagination="pagination"
       :loading="loading"
       @change="handleTableChange"
-      :scroll="{x:1000}"
+      :scroll="{ x: 995 }"
       :bordered="true"
       size="small"
     >
@@ -164,12 +164,12 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: 'ID', align: 'center', sorter: true, dataIndex: 'id', width: '5%' },
-  { title: '操作账号', align: 'center', sorter: true, dataIndex: 'operationUser', width: '8%' },
-  { title: '操作UA', align: 'center', sorter: true, dataIndex: 'operationUa', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '操作IP', align: 'center', sorter: true, dataIndex: 'operationIp', width: '8%' },
-  { title: '操作时间', align: 'center', sorter: true, dataIndex: 'operationTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '操作内容', align: 'center', sorter: true, dataIndex: 'operationType', width: '15%' }
+  { title: 'ID', align: 'center', sorter: true, dataIndex: 'id', width: 70 },
+  { title: '操作账号', align: 'center', sorter: true, dataIndex: 'operationUser', width: 130 },
+  { title: '操作UA', align: 'center', sorter: true, dataIndex: 'operationUa', width: 260, scopedSlots: { customRender: 'longText' } },
+  { title: '操作IP', align: 'center', sorter: true, dataIndex: 'operationIp', width: 130 },
+  { title: '操作时间', align: 'center', sorter: true, dataIndex: 'operationTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '操作内容', align: 'center', sorter: true, dataIndex: 'operationType', width: 240 }
 
   // { title: '操作', dataIndex: 'action', align:'center', scopedSlots: { customRender: 'action' } }
 ]

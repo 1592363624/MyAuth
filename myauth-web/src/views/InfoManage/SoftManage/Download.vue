@@ -365,4 +365,18 @@ export default {
     }
   }
 }
+
+@media (max-width: 480px) {
+  .download-page {
+    padding: 16px 8px;
+
+    /deep/ .ant-card-body {
+      padding: 16px 12px;
+    }
+
+    .download-header h1 {
+      font-size: 20px;
+    }
+  }
+}
 </style>

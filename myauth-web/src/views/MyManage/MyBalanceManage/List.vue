@@ -89,7 +89,7 @@
               <a-input-number
                 v-model="queryParam.addTime"
                 placeholder="变动时间戳"
-                style="width:130px;"
+                style="width:100%;"
               />
             </a-form-model-item>
           </a-col>
@@ -118,7 +118,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:1000}"
+      :scroll="{ x: 895 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -167,7 +167,7 @@
     </a-table>
     <a-modal
       title="使用代理余额卡密"
-      width="40%"
+      width="600px"
       :visible="visible"
       :confirmLoading="confirmLoading"
       @ok="handleSubmit"
@@ -189,7 +189,7 @@
     </a-modal>
     <a-modal
       title="充值"
-      width="40%"
+      width="600px"
       :visible="visiblePay"
       :confirmLoading="confirmLoadingPay"
       @ok="handlePaySubmit"
@@ -254,12 +254,12 @@
 import PayForm from '@/views/MyManage/MyBalanceManage/PayForm'
 import { listMixin } from '@/utils/listMixin'
 const columns = [
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '变动余额', align: 'center', sorter: true, dataIndex: 'money', width: '8%' },
-  { title: '变动后的余额', align: 'center', sorter: true, dataIndex: 'afterMoney', width: '8%' },
-  { title: '变动账号ID', align: 'center', sorter: true, dataIndex: 'adminId', width: '8%' },
-  { title: '描述信息', align: 'center', sorter: true, dataIndex: 'data' }
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 100 },
+  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '变动余额', align: 'center', sorter: true, dataIndex: 'money', width: 110 },
+  { title: '变动后的余额', align: 'center', sorter: true, dataIndex: 'afterMoney', width: 130 },
+  { title: '变动账号ID', align: 'center', sorter: true, dataIndex: 'adminId', width: 110 },
+  { title: '描述信息', align: 'center', sorter: true, dataIndex: 'data', width: 280 }
 ]
 
 export default {

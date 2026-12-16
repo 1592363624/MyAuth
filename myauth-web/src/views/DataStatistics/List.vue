@@ -21,6 +21,7 @@
           :dataSource="softStatisData"
           :loading="softStatisLoading"
           :pagination="false"
+          :scroll="{ x: 830 }"
           :bordered="true"
           size="small"
         >
@@ -46,6 +47,7 @@
             :dataSource="data"
             :pagination="pagination"
             :loading="loading"
+            :scroll="{ x: 395 }"
             @change="handleTableChange"
             :bordered="true"
             size="small"
@@ -100,6 +102,7 @@
             :dataSource="data2"
             :pagination="pagination2"
             :loading="loading2"
+            :scroll="{ x: 350 }"
             @change="handleTableChange2"
             :bordered="true"
             size="small"
@@ -159,7 +162,7 @@
             <a-card>
               <div
                 id="userDatNew"
-                style=" height:600px"
+                class="chart-box"
               >
 
               </div>
@@ -174,7 +177,7 @@
             <a-card>
               <div
                 id="userDistribution"
-                style=" height:600px"
+                class="chart-box"
               ></div>
             </a-card>
           </a-spin>
@@ -193,7 +196,7 @@
             <a-card>
               <div
                 id="cardDistribution"
-                style=" height:600px"
+                class="chart-box"
               ></div>
             </a-card>
           </a-spin>
@@ -206,7 +209,7 @@
             <a-card>
               <div
                 id="banTypeCount"
-                style=" height:600px"
+                class="chart-box"
               ></div>
             </a-card>
           </a-spin>
@@ -223,26 +226,26 @@ import * as echarts from 'echarts'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '软件名', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%' },
-  { title: '内容', align: 'center', sorter: true, dataIndex: 'content', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '次数', align: 'center', sorter: true, dataIndex: 'count', width: '8%' }
+  { title: '软件名', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 100 },
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 65 },
+  { title: '内容', align: 'center', sorter: true, dataIndex: 'content', width: 165, scopedSlots: { customRender: 'longText' } },
+  { title: '次数', align: 'center', sorter: true, dataIndex: 'count', width: 65 }
 ]
 
 const columns2 = [
-  { title: '软件名', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: '8%' },
-  { title: '数量', align: 'center', sorter: true, dataIndex: 'count', width: '8%' }
+  { title: '软件名', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 100 },
+  { title: '设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: 185, scopedSlots: { customRender: 'longText' } },
+  { title: '数量', align: 'center', sorter: true, dataIndex: 'count', width: 65 }
 ]
 
 // 所有软件统计数据概览的列定义
 const softStatisColumns = [
-  { title: '软件名', align: 'center', dataIndex: 'softName', width: '16%', scopedSlots: { customRender: 'softName' } },
-  { title: '在线客户端数', align: 'center', dataIndex: 'onlineCount', width: '14%' },
-  { title: '总用户数', align: 'center', dataIndex: 'allCount', width: '14%' },
-  { title: '1天内新增用户数', align: 'center', dataIndex: 'nearly1', width: '14%' },
-  { title: '7天内新增用户数', align: 'center', dataIndex: 'nearly7', width: '14%' },
-  { title: '30天内新增用户数', align: 'center', dataIndex: 'nearly30', width: '14%' }
+  { title: '软件名', align: 'center', dataIndex: 'softName', width: 190, scopedSlots: { customRender: 'softName' } },
+  { title: '在线客户端数', align: 'center', dataIndex: 'onlineCount', width: 120 },
+  { title: '总用户数', align: 'center', dataIndex: 'allCount', width: 100 },
+  { title: '1天内新增用户数', align: 'center', dataIndex: 'nearly1', width: 140 },
+  { title: '7天内新增用户数', align: 'center', dataIndex: 'nearly7', width: 140 },
+  { title: '30天内新增用户数', align: 'center', dataIndex: 'nearly30', width: 140 }
 ]
 
 export default {
@@ -250,11 +253,16 @@ export default {
   components: {
     // Chart
   },
+  created () {
+    // 保存图表实例用于窗口尺寸变化时自适应，避免图表超出卡片或被裁切
+    this._charts = []
+  },
   mounted () {
     const serverConfigJson = localStorage.getItem('serverConfig')
     if (serverConfigJson) {
       this.settings = JSON.parse(serverConfigJson)
     }
+    window.addEventListener('resize', this.handleChartResize)
     this.getSoftListEx()
     // 创建一个定时器，刷新页面，配置项
     const refTime = this.settings.boardRefreshTime
@@ -266,6 +274,9 @@ export default {
     }
   },
   beforeRouteLeave (to, from, next) {
+    window.removeEventListener('resize', this.handleChartResize)
+    this._charts.forEach(chart => chart.dispose())
+    this._charts = []
     // 销毁组件，避免通过vue-router再次进入时，仍是上次的history缓存的状态
     this.$destroy(true)
     clearInterval(this.timer)
@@ -494,9 +505,23 @@ export default {
         option.componentOptions.children[0].text.toLowerCase().indexOf(input.toLowerCase()) >= 0
       )
     },
-    setLineData (id, data, xField, yField, titleText = '未设置标题') {
+    handleChartResize () {
+      this._charts.forEach(chart => {
+        if (chart && !chart.isDisposed()) {
+          chart.resize()
+        }
+      })
+    },
+    getChart (id) {
       const chartDom = document.getElementById(id)
-      const myChart = echarts.init(chartDom)
+      const chart = echarts.getInstanceByDom(chartDom) || echarts.init(chartDom)
+      if (this._charts.indexOf(chart) === -1) {
+        this._charts.push(chart)
+      }
+      return chart
+    },
+    setLineData (id, data, xField, yField, titleText = '未设置标题') {
+      const myChart = this.getChart(id)
       const option = {
         title: {
           text: titleText,
@@ -522,8 +547,7 @@ export default {
       option && myChart.setOption(option)
     },
     setPieData (id, data, itemName, value, titleText = '未设置标题') {
-      const chartDom = document.getElementById(id)
-      const myChart = echarts.init(chartDom)
+      const myChart = this.getChart(id)
       const option = {
         title: {
           text: titleText,
@@ -555,8 +579,7 @@ export default {
       option && myChart.setOption(option)
     },
     setBarData (id, data, xField, yField, titleText = '未设置标题') {
-      const chartDom = document.getElementById(id)
-      const myChart = echarts.init(chartDom)
+      const myChart = this.getChart(id)
       const option = {
         title: {
           text: titleText,
@@ -636,3 +659,16 @@ export default {
   }
 }
 </script>
+
+<style lang="less" scoped>
+.chart-box {
+  width: 100%;
+  height: 600px;
+}
+
+@media (max-width: 768px) {
+  .chart-box {
+    height: 360px;
+  }
+}
+</style>

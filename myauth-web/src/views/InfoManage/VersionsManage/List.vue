@@ -1,7 +1,7 @@
 <template>
   <!-- <a-modal
     :title="this.title"
-    width="80%"
+    width="960px"
     :visible="visible"
     @ok="()=>{this.visible=false}"
     @cancel="()=>{this.visible=false}"
@@ -151,7 +151,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1590 }"
       :rowSelection="{selectedRowKeys: selectedRowKeys, onChange: this.onSelectChange}"
       @change="handleTableChange"
       :bordered="true"
@@ -283,16 +283,16 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '版本号', align: 'center', sorter: true, dataIndex: 'ver', width: '8%' },
-  { title: '版本key', align: 'center', sorter: true, dataIndex: 'vkey', width: '15%' },
-  { title: '更新时间', align: 'center', sorter: true, dataIndex: 'updTime', width: '10%', scopedSlots: { customRender: 'updTime' } },
-  { title: '更新模式', align: 'center', sorter: true, dataIndex: 'updType', width: '8%', scopedSlots: { customRender: 'updType' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '更新日志', align: 'center', sorter: true, dataIndex: 'updLog', width: '20%', scopedSlots: { customRender: 'longText' } },
-  { title: '安装包', align: 'center', dataIndex: 'fileName', width: '16%', scopedSlots: { customRender: 'file' } },
-  { title: '下载统计', align: 'center', dataIndex: 'downloadCount', width: '10%', scopedSlots: { customRender: 'downloadStats' } },
-  { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 140 },
+  { title: '版本号', align: 'center', sorter: true, dataIndex: 'ver', width: 80 },
+  { title: '版本key', align: 'center', sorter: true, dataIndex: 'vkey', width: 200 },
+  { title: '更新时间', align: 'center', sorter: true, dataIndex: 'updTime', width: 160, scopedSlots: { customRender: 'updTime' } },
+  { title: '更新模式', align: 'center', sorter: true, dataIndex: 'updType', width: 95, scopedSlots: { customRender: 'updType' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 75, scopedSlots: { customRender: 'status' } },
+  { title: '更新日志', align: 'center', sorter: true, dataIndex: 'updLog', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '安装包', align: 'center', dataIndex: 'fileName', width: 260, scopedSlots: { customRender: 'file' } },
+  { title: '下载统计', align: 'center', dataIndex: 'downloadCount', width: 100, scopedSlots: { customRender: 'downloadStats' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 220, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

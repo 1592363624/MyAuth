@@ -71,8 +71,10 @@ export default {
 
   &.mobile {
     .container {
+      padding: 64px 0 112px;
+
       .main {
-        max-width: 368px;
+        max-width: 100%;
         width: 98%;
       }
     }
@@ -134,6 +136,7 @@ export default {
     .main {
       min-width: 260px;
       width: 368px;
+      max-width: calc(100vw - 24px);
       margin: 0 auto;
     }
 

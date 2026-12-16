@@ -181,7 +181,7 @@
       :loading="loading"
       @change="handleTableChange"
       :bordered="true"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1730 }"
       size="small"
     >
       <span
@@ -274,19 +274,19 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: 'Id', align: 'center', sorter: true, dataIndex: 'id', width: '8%' },
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '账号', align: 'center', sorter: true, dataIndex: 'user', width: '8%' },
-  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: '8%' },
-  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: '8%' },
-  { title: '角色名', align: 'center', sorter: true, dataIndex: 'roleName', width: '8%' },
-  { title: '账户余额', align: 'center', sorter: true, dataIndex: 'money', width: '8%' },
-  { title: '最后登录IP', align: 'center', sorter: true, dataIndex: 'lastIp', width: '8%' },
-  { title: 'Token', align: 'center', sorter: true, dataIndex: 'token', width: '8%' },
-  { title: '注册时间', align: 'center', sorter: true, dataIndex: 'regTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '最后登录时间', align: 'center', sorter: true, dataIndex: 'lastTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', scopedSlots: { customRender: 'action' } }
+  { title: 'Id', align: 'center', sorter: true, dataIndex: 'id', width: 70 },
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160, scopedSlots: { customRender: 'longText' } },
+  { title: '账号', align: 'center', sorter: true, dataIndex: 'user', width: 130 },
+  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: 120 },
+  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: 150, scopedSlots: { customRender: 'longText' } },
+  { title: '角色名', align: 'center', sorter: true, dataIndex: 'roleName', width: 110 },
+  { title: '账户余额', align: 'center', sorter: true, dataIndex: 'money', width: 100 },
+  { title: '最后登录IP', align: 'center', sorter: true, dataIndex: 'lastIp', width: 130 },
+  { title: 'Token', align: 'center', sorter: true, dataIndex: 'token', width: 180, scopedSlots: { customRender: 'longText' } },
+  { title: '注册时间', align: 'center', sorter: true, dataIndex: 'regTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '最后登录时间', align: 'center', sorter: true, dataIndex: 'lastTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 160, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

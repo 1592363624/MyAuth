@@ -149,7 +149,7 @@
       :pagination="pagination"
       :loading="loading"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1150 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -253,13 +253,13 @@ import TokenCache from '@/utils/cache/TokenCache'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: '12%' },
-  { title: '面额', align: 'center', sorter: true, dataIndex: 'money', width: '8%' },
-  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '使用时间', align: 'center', sorter: true, dataIndex: 'letTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '使用人账号', align: 'center', sorter: true, dataIndex: 'letUser', width: '8%', scopedSlots: { customRender: 'user' } },
-  { title: '卡密状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', scopedSlots: { customRender: 'action' } }
+  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: 220 },
+  { title: '面额', align: 'center', sorter: true, dataIndex: 'money', width: 90 },
+  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '使用时间', align: 'center', sorter: true, dataIndex: 'letTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '使用人账号', align: 'center', sorter: true, dataIndex: 'letUser', width: 150, scopedSlots: { customRender: 'user' } },
+  { title: '卡密状态', align: 'center', sorter: true, dataIndex: 'status', width: 100, scopedSlots: { customRender: 'status' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 200, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

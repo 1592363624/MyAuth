@@ -212,7 +212,7 @@
       :loading="loading"
       @change="handleTableChange"
       :bordered="true"
-      :scroll="{x:2000}"
+      :scroll="{ x: 2460 }"
       size="small"
     >
       <span
@@ -290,26 +290,26 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, fixed: 'left', dataIndex: 'fromSoftName', width: 100 },
-  { title: '所属版本', align: 'center', sorter: true, fixed: 'left', dataIndex: 'fromVerName', width: 100 },
-  { title: '管理员ID', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 100 },
-  { title: '用户', align: 'center', sorter: true, dataIndex: 'user', width: 100, scopedSlots: { customRender: 'longText' } },
-  { title: '昵称', align: 'center', sorter: true, dataIndex: 'name', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: '8%' },
-  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '注册时间', align: 'center', sorter: true, dataIndex: 'regTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '授权到期时间', align: 'center', sorter: true, dataIndex: 'authTime', width: 150, scopedSlots: { customRender: 'timeOut' } },
-  { title: '最后登录时间', align: 'center', sorter: true, dataIndex: 'lastTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '最后登录IP', align: 'center', sorter: true, dataIndex: 'lastIp', width: '10%', scopedSlots: { customRender: 'longText' } },
+  { title: '所属软件', align: 'center', sorter: true, fixed: 'left', dataIndex: 'fromSoftName', width: 140 },
+  { title: '所属版本', align: 'center', sorter: true, fixed: 'left', dataIndex: 'fromVerName', width: 110 },
+  { title: '管理员ID', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 90 },
+  { title: '用户', align: 'center', sorter: true, dataIndex: 'user', width: 130, scopedSlots: { customRender: 'longText' } },
+  { title: '昵称', align: 'center', sorter: true, dataIndex: 'name', width: 130, scopedSlots: { customRender: 'longText' } },
+  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: 150, scopedSlots: { customRender: 'longText' } },
+  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: 80 },
+  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: 120, scopedSlots: { customRender: 'longText' } },
+  { title: '注册时间', align: 'center', sorter: true, dataIndex: 'regTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '授权到期时间', align: 'center', sorter: true, dataIndex: 'authTime', width: 170, scopedSlots: { customRender: 'timeOut' } },
+  { title: '最后登录时间', align: 'center', sorter: true, dataIndex: 'lastTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '最后登录IP', align: 'center', sorter: true, dataIndex: 'lastIp', width: 130, scopedSlots: { customRender: 'longText' } },
   // { title: '软件Key', align:'center', dataIndex: 'fromSoftKey', width: '10%', scopedSlots: { customRender: 'longText' } },
   // { title: '软件版本Key', align:'center', dataIndex: 'fromVerKey', width: '10%', scopedSlots: { customRender: 'longText' } },
   // { title: 'Token', align:'center', dataIndex: 'token', width: '10%', scopedSlots: { customRender: 'longText' } },
-  { title: '最后登录设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: '10%' },
-  { title: '最后登录设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: '10%' },
-  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '在线状态', align: 'center', sorter: true, dataIndex: 'onlineType', width: '8%', scopedSlots: { customRender: 'online' } },
-  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: '15%', scopedSlots: { customRender: 'longText' } }
+  { title: '最后登录设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '最后登录设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: 180, scopedSlots: { customRender: 'longText' } },
+  { title: '在线状态', align: 'center', sorter: true, dataIndex: 'onlineType', width: 100, scopedSlots: { customRender: 'online' } },
+  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: 200, scopedSlots: { customRender: 'longText' } }
 ]
 
 export default {

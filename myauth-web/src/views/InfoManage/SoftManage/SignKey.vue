@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :title="title"
-    width="76%"
+    width="1060px"
     :visible="visible"
     :footer="null"
     @cancel="()=>{this.visible=false}"
@@ -65,6 +65,7 @@
       :loading="loading"
       :pagination="false"
       :bordered="true"
+      :scroll="{ x: 1025 }"
       size="small"
     >
       <span
@@ -134,7 +135,7 @@
 
     <a-modal
       title="编辑功能规则"
-      width="80%"
+      width="960px"
       :visible="rulesVisible"
       :confirmLoading="rulesLoading"
       @ok="submitRules"
@@ -181,6 +182,7 @@
         :dataSource="form.rows"
         :pagination="false"
         :bordered="true"
+        :scroll="{ x: 870 }"
         size="small"
         :locale="{ emptyText: '还没有配置任何功能项，点上面的「添加功能项」开始' }"
       >
@@ -247,21 +249,21 @@
 
 <script>
 const columns = [
-  { title: '密钥ID (kid)', align: 'center', dataIndex: 'kid', width: '16%', scopedSlots: { customRender: 'kid' } },
-  { title: '公钥（填入客户端 hardcoded.go）', align: 'center', dataIndex: 'publicKey', width: '30%', scopedSlots: { customRender: 'publicKey' } },
-  { title: '功能项', align: 'center', dataIndex: 'featureCount', width: '8%', scopedSlots: { customRender: 'featureCount' } },
-  { title: '状态', align: 'center', dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '生成时间', align: 'center', dataIndex: 'addTime', width: '16%', scopedSlots: { customRender: 'addTime' } },
-  { title: '操作', align: 'center', dataIndex: 'action', width: '22%', scopedSlots: { customRender: 'action' } }
+  { title: '密钥ID (kid)', align: 'center', dataIndex: 'kid', width: 170, scopedSlots: { customRender: 'kid' } },
+  { title: '公钥（填入客户端 hardcoded.go）', align: 'center', dataIndex: 'publicKey', width: 320, scopedSlots: { customRender: 'publicKey' } },
+  { title: '功能项', align: 'center', dataIndex: 'featureCount', width: 90, scopedSlots: { customRender: 'featureCount' } },
+  { title: '状态', align: 'center', dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '生成时间', align: 'center', dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'addTime' } },
+  { title: '操作', align: 'center', dataIndex: 'action', fixed: 'right', width: 190, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 const ruleColumns = [
-  { title: '功能标识（对应客户端代码）', align: 'left', dataIndex: 'key', width: '20%', scopedSlots: { customRender: 'featureKey' } },
-  { title: '显示名', align: 'left', dataIndex: 'label', width: '17%', scopedSlots: { customRender: 'label' } },
-  { title: '解锁点数', align: 'center', dataIndex: 'minPoint', width: '11%', scopedSlots: { customRender: 'minPoint' } },
-  { title: '白名单账号', align: 'center', dataIndex: 'allowedUsers', width: '18%', scopedSlots: { customRender: 'allowedUsers' } },
-  { title: '黑名单账号', align: 'center', dataIndex: 'deniedUsers', width: '18%', scopedSlots: { customRender: 'deniedUsers' } },
-  { title: '操作', align: 'center', dataIndex: 'action', width: '8%', scopedSlots: { customRender: 'action' } }
+  { title: '功能标识（对应客户端代码）', align: 'left', dataIndex: 'key', width: 190, scopedSlots: { customRender: 'featureKey' } },
+  { title: '显示名', align: 'left', dataIndex: 'label', width: 160, scopedSlots: { customRender: 'label' } },
+  { title: '解锁点数', align: 'center', dataIndex: 'minPoint', width: 90, scopedSlots: { customRender: 'minPoint' } },
+  { title: '白名单账号', align: 'center', dataIndex: 'allowedUsers', width: 175, scopedSlots: { customRender: 'allowedUsers' } },
+  { title: '黑名单账号', align: 'center', dataIndex: 'deniedUsers', width: 175, scopedSlots: { customRender: 'deniedUsers' } },
+  { title: '操作', align: 'center', dataIndex: 'action', fixed: 'right', width: 80, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 // 功能标识会拼进服务端签名的 canonical 字符串，含分隔符会破坏解析，前后端用同一套校验

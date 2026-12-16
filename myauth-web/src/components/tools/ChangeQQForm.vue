@@ -1,7 +1,7 @@
 <template>
   <a-modal
     title="修改QQ"
-    width="40%"
+    width="600px"
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="handleSubmit"

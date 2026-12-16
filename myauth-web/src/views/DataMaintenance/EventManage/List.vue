@@ -107,7 +107,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1485 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -171,17 +171,17 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '事件名称', align: 'center', sorter: true, dataIndex: 'name', width: '8%' },
-  { title: '点数变动值', align: 'center', sorter: true, dataIndex: 'point', width: '7%' },
-  { title: '秒数变动值', align: 'center', sorter: true, dataIndex: 'seconds', width: '7%' },
-  { title: '每日限制次数', align: 'center', sorter: true, dataIndex: 'dayCount', width: '7%' },
-  { title: '总共限制次数', align: 'center', sorter: true, dataIndex: 'allCount', width: '7%' },
-  { title: '允许触发日期(开始)', align: 'center', sorter: true, dataIndex: 'startTime', width: '13%', scopedSlots: { customRender: 'time' } },
-  { title: '允许触发日期(结束)', align: 'center', sorter: true, dataIndex: 'endTime', width: '13%', scopedSlots: { customRender: 'time' } },
-  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '13%', scopedSlots: { customRender: 'time' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '7%', scopedSlots: { customRender: 'status' } },
-  { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '事件名称', align: 'center', sorter: true, dataIndex: 'name', width: 140 },
+  { title: '点数变动值', align: 'center', sorter: true, dataIndex: 'point', width: 110 },
+  { title: '秒数变动值', align: 'center', sorter: true, dataIndex: 'seconds', width: 110 },
+  { title: '每日限制次数', align: 'center', sorter: true, dataIndex: 'dayCount', width: 120 },
+  { title: '总共限制次数', align: 'center', sorter: true, dataIndex: 'allCount', width: 120 },
+  { title: '允许触发日期(开始)', align: 'center', sorter: true, dataIndex: 'startTime', width: 175, scopedSlots: { customRender: 'time' } },
+  { title: '允许触发日期(结束)', align: 'center', sorter: true, dataIndex: 'endTime', width: 175, scopedSlots: { customRender: 'time' } },
+  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 120, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

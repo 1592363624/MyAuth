@@ -119,7 +119,7 @@
       @change="handleTableChange"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
       :bordered="true"
-      :scroll="{ x: 2000 }"
+      :scroll="{ x: 3120 }"
       size="small">
       <span slot="status" slot-scope="text">
         <a-tag color="#f50" v-if="text == 0">停用</a-tag>
@@ -171,20 +171,20 @@ import UpdateUserAuthForm from './UpdateUserAuthForm'
 import UserOnlineInfoForm from './UserOnlineInfoForm'
 import { listMixin } from '@/utils/listMixin'
 const columns = [
-  { title: '所属软件', align: 'center', fixed: 'left', sorter: true, dataIndex: 'fromSoftName', width: 100 },
-  { title: '所属版本', align: 'center', fixed: 'left', sorter: true, dataIndex: 'fromVerName', width: 100 },
-  { title: '管理员ID', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 100 },
-  { title: '用户', align: 'center', sorter: true, dataIndex: 'user', width: 100, scopedSlots: { customRender: 'longText' } },
-  { title: '昵称', align: 'center', sorter: true, dataIndex: 'name', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: '8%' },
-  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: '8%', scopedSlots: { customRender: 'longText' } },
+  { title: '所属软件', align: 'center', fixed: 'left', sorter: true, dataIndex: 'fromSoftName', width: 140 },
+  { title: '所属版本', align: 'center', fixed: 'left', sorter: true, dataIndex: 'fromVerName', width: 110 },
+  { title: '管理员ID', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 90 },
+  { title: '用户', align: 'center', sorter: true, dataIndex: 'user', width: 130, scopedSlots: { customRender: 'longText' } },
+  { title: '昵称', align: 'center', sorter: true, dataIndex: 'name', width: 130, scopedSlots: { customRender: 'longText' } },
+  { title: '密码', align: 'center', sorter: true, dataIndex: 'pass', width: 150, scopedSlots: { customRender: 'longText' } },
+  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: 80 },
+  { title: 'QQ', align: 'center', sorter: true, dataIndex: 'qq', width: 120, scopedSlots: { customRender: 'longText' } },
   {
     title: '注册时间',
     align: 'center',
     sorter: true,
     dataIndex: 'regTime',
-    width: '10%',
+    width: 165,
     scopedSlots: { customRender: 'time' }
   },
   {
@@ -192,7 +192,7 @@ const columns = [
     align: 'center',
     sorter: true,
     dataIndex: 'authTime',
-    width: 150,
+    width: 170,
     scopedSlots: { customRender: 'timeOut' }
   },
   {
@@ -200,7 +200,7 @@ const columns = [
     align: 'center',
     sorter: true,
     dataIndex: 'lastTime',
-    width: '12%',
+    width: 165,
     scopedSlots: { customRender: 'time' }
   },
   {
@@ -208,17 +208,17 @@ const columns = [
     align: 'center',
     sorter: true,
     dataIndex: 'lastIp',
-    width: '10%',
+    width: 130,
     scopedSlots: { customRender: 'longText' }
   },
-  { title: '最后登录设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: '13%' },
-  { title: '最后登录设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: '14%' },
+  { title: '最后登录设备信息', align: 'center', sorter: true, dataIndex: 'deviceInfo', width: 200, scopedSlots: { customRender: 'longText' } },
+  { title: '最后登录设备机器码', align: 'center', sorter: true, dataIndex: 'deviceCode', width: 200, scopedSlots: { customRender: 'longText' } },
   {
     title: '软件Key',
     align: 'center',
     sorter: true,
     dataIndex: 'fromSoftKey',
-    width: '8%',
+    width: 150,
     scopedSlots: { customRender: 'longText' }
   },
   {
@@ -226,19 +226,20 @@ const columns = [
     align: 'center',
     sorter: true,
     dataIndex: 'fromVerKey',
-    width: '10%',
+    width: 150,
     scopedSlots: { customRender: 'longText' }
   },
-  { title: 'Token', align: 'center', sorter: true, dataIndex: 'token', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '在线状态', align: 'center', sorter: true, dataIndex: 'onlineType', width: '8%', scopedSlots: { customRender: 'online' } },
-  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: '10%', scopedSlots: { customRender: 'longText' } },
+  { title: 'Token', align: 'center', sorter: true, dataIndex: 'token', width: 180, scopedSlots: { customRender: 'longText' } },
+  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: 180, scopedSlots: { customRender: 'longText' } },
+  { title: '在线状态', align: 'center', sorter: true, dataIndex: 'onlineType', width: 100, scopedSlots: { customRender: 'online' } },
+  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: 200, scopedSlots: { customRender: 'longText' } },
   {
     title: '操作',
     dataIndex: 'action',
     align: 'center',
     fixed: 'right',
-    width: 100,
+    width: 120,
+    className: 'table-action-col',
     scopedSlots: { customRender: 'action' }
   }
 ]

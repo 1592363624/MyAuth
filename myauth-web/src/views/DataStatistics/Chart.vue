@@ -11,7 +11,7 @@
         <a-card>
           <div
             id="userDatNew"
-            style=" height:600px"
+            class="chart-box"
           ></div>
         </a-card>
       </a-col>
@@ -22,7 +22,7 @@
         <a-card>
           <div
             id="userDistribution"
-            style=" height:600px"
+            class="chart-box"
           ></div>
         </a-card>
       </a-col>
@@ -39,7 +39,7 @@
         <a-card>
           <div
             id="cardDistribution"
-            style=" height:600px"
+            class="chart-box"
           ></div>
         </a-card>
       </a-col>
@@ -50,7 +50,7 @@
         <a-card>
           <div
             id="banTypeCount"
-            style=" height:600px"
+            class="chart-box"
           ></div>
         </a-card>
       </a-col>
@@ -224,3 +224,16 @@ export default {
   }
 }
 </script>
+
+<style lang="less" scoped>
+.chart-box {
+  width: 100%;
+  height: 600px;
+}
+
+@media (max-width: 768px) {
+  .chart-box {
+    height: 360px;
+  }
+}
+</style>

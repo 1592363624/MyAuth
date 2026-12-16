@@ -135,7 +135,7 @@
       :pagination="pagination"
       :loading="loading"
       @change="handleTableChange"
-      :scroll="{x:2000}"
+      :scroll="{ x: 920 }"
       :bordered="true"
       size="small"
     >
@@ -222,15 +222,15 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '策略名称', align: 'center', sorter: true, dataIndex: 'name', width: 40 },
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 40, scopedSlots: { customRender: 'longText' } },
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 40, scopedSlots: { customRender: 'type' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 40, scopedSlots: { customRender: 'status' } },
-  { title: '面额', align: 'center', sorter: true, dataIndex: 'value', width: 40 },
-  { title: '价格', align: 'center', sorter: true, dataIndex: 'price', width: 40 },
-  { title: '排序', align: 'center', sorter: true, dataIndex: 'sort', width: 40 },
+  { title: '策略名称', align: 'center', sorter: true, dataIndex: 'name', width: 160 },
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 180, scopedSlots: { customRender: 'longText' } },
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 90, scopedSlots: { customRender: 'type' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '面额', align: 'center', sorter: true, dataIndex: 'value', width: 100 },
+  { title: '价格', align: 'center', sorter: true, dataIndex: 'price', width: 100 },
+  { title: '排序', align: 'center', sorter: true, dataIndex: 'sort', width: 90 },
 
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 100, scopedSlots: { customRender: 'action' } }
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 110, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

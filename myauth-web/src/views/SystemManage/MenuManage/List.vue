@@ -25,7 +25,7 @@
       :pagination="pagination"
       :loading="loading"
       @change="handleTableChange"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1100 }"
       :bordered="true"
       size="small"
     >
@@ -94,15 +94,15 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '标题', align: 'left', sorter: true, dataIndex: 'title', width: 40 },
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%', scopedSlots: { customRender: 'type' } },
-  { title: '层级', align: 'center', sorter: true, dataIndex: 'level', width: 40 },
-  { title: '排序', align: 'center', sorter: true, dataIndex: 'sort', width: 40 },
-  { title: '图标', align: 'center', sorter: true, dataIndex: 'icon', width: 40, scopedSlots: { customRender: 'icon' } },
-  { title: '路由', align: 'center', sorter: true, dataIndex: 'path', width: 100 },
-  { title: '描述', align: 'center', sorter: true, dataIndex: 'description', width: 100, scopedSlots: { customRender: 'longText' } },
+  { title: '标题', align: 'left', sorter: true, dataIndex: 'title', width: 180 },
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 90, scopedSlots: { customRender: 'type' } },
+  { title: '层级', align: 'center', sorter: true, dataIndex: 'level', width: 80 },
+  { title: '排序', align: 'center', sorter: true, dataIndex: 'sort', width: 80 },
+  { title: '图标', align: 'center', sorter: true, dataIndex: 'icon', width: 80, scopedSlots: { customRender: 'icon' } },
+  { title: '路由', align: 'center', sorter: true, dataIndex: 'path', width: 240 },
+  { title: '描述', align: 'center', sorter: true, dataIndex: 'description', width: 240, scopedSlots: { customRender: 'longText' } },
 
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 100, scopedSlots: { customRender: 'action' } }
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 110, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

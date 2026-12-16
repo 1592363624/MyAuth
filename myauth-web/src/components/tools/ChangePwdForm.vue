@@ -1,7 +1,7 @@
 <template>
   <a-modal
     title="修改密码"
-    width="40%"
+    width="600px"
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="handleSubmit"

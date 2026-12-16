@@ -100,7 +100,7 @@
       :loading="loading"
       @change="handleTableChange"
       :bordered="true"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1165 }"
       size="small"
     >
       <span
@@ -164,13 +164,13 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '通道名', align: 'center', sorter: true, dataIndex: 'name', width: '8%', scopedSlots: { customRender: 'longText' } },
-  { title: '通道标识', align: 'center', sorter: true, dataIndex: 'driver', width: '8%' },
-  { title: '通道配置', align: 'center', sorter: true, dataIndex: 'config', width: '15%', scopedSlots: { customRender: 'longText' } },
-  { title: '通道说明', align: 'center', sorter: true, dataIndex: 'content', width: '20%' },
-  { title: '修改时间', align: 'center', sorter: true, dataIndex: 'updateTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '是否启用', align: 'center', sorter: true, dataIndex: 'enabled', width: '8%', scopedSlots: { customRender: 'enabled' } },
-  { title: '操作', dataIndex: 'action', align: 'left', scopedSlots: { customRender: 'action' } }
+  { title: '通道名', align: 'center', sorter: true, dataIndex: 'name', width: 160, scopedSlots: { customRender: 'longText' } },
+  { title: '通道标识', align: 'center', sorter: true, dataIndex: 'driver', width: 110 },
+  { title: '通道配置', align: 'center', sorter: true, dataIndex: 'config', width: 260, scopedSlots: { customRender: 'longText' } },
+  { title: '通道说明', align: 'center', sorter: true, dataIndex: 'content', width: 260 },
+  { title: '修改时间', align: 'center', sorter: true, dataIndex: 'updateTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '是否启用', align: 'center', sorter: true, dataIndex: 'enabled', width: 100, scopedSlots: { customRender: 'enabled' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 110, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

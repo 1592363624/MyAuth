@@ -113,7 +113,7 @@
       :pagination="pagination"
       :loading="loading"
       @change="handleTableChange"
-      :scroll="{x:1000}"
+      :scroll="{ x: 870 }"
       :bordered="true"
       size="small"
     >
@@ -177,12 +177,12 @@ import EditForm from './EditForm'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '关键词', align: 'center', sorter: true, dataIndex: 'keyword', width: '8%' },
-  { title: '回复内容', align: 'center', sorter: true, dataIndex: 'msg', width: '15%', scopedSlots: { customRender: 'longText' } },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: '8%', scopedSlots: { customRender: 'fromVer' } },
-  { title: '操作', dataIndex: 'action', align: 'center', scopedSlots: { customRender: 'action' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '关键词', align: 'center', sorter: true, dataIndex: 'keyword', width: 140 },
+  { title: '回复内容', align: 'center', sorter: true, dataIndex: 'msg', width: 240, scopedSlots: { customRender: 'longText' } },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: 120, scopedSlots: { customRender: 'fromVer' } },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 120, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

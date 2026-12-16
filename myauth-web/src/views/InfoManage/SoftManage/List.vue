@@ -148,7 +148,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 2005 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -276,7 +276,7 @@
     <!-- <div v-if="!isMobile()">
       <a-modal
         title="版本管理"
-        width="80%"
+        width="960px"
         :visible="verVisible"
         @ok="()=>{this.verVisible=false}"
         @cancel="()=>{this.verVisible=false}"
@@ -285,7 +285,7 @@
       </a-modal>
       <a-modal
         title="回复管理"
-        width="80%"
+        width="960px"
         :visible="msgVisible"
         @ok="()=>{this.msgVisible=false}"
         @cancel="()=>{this.msgVisible=false}"
@@ -295,7 +295,7 @@
 
       <a-modal
         title="卡密管理"
-        width="80%"
+        width="960px"
         :visible="passCardVisible"
         @ok="()=>{this.passCardVisible=false}"
         @cancel="()=>{this.passCardVisible=false}"
@@ -318,19 +318,19 @@ import { listMixin } from '@/utils/listMixin'
 // import { mixin, mixinDevice } from '@/utils/mixin/'
 
 const columns = [
-  { title: '软件名称', align: 'center', sorter: true, dataIndex: 'name', width: '8%' },
-  { title: '软件skey', align: 'center', sorter: true, dataIndex: 'skey', width: '8%' },
-  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: '8%', scopedSlots: { customRender: 'status' } },
-  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: '8%', scopedSlots: { customRender: 'type' } },
-  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'addTime' } },
-  { title: '数据加密秘钥', align: 'center', sorter: true, dataIndex: 'genKey', width: '7%' },
-  { title: '数据加密与否', align: 'center', sorter: true, dataIndex: 'genStatus', width: '8%', scopedSlots: { customRender: 'yesNo' } },
-  { title: '是否绑定机器码', align: 'center', sorter: true, dataIndex: 'bindDeviceCode', width: '7%', scopedSlots: { customRender: 'yesNo' } },
-  { title: '注册情况', align: 'center', sorter: true, dataIndex: 'register', width: '7%', scopedSlots: { customRender: 'register' } },
-  { title: '心跳有效时间(s)', align: 'center', sorter: true, dataIndex: 'heartTime', width: '7%' },
-  { title: 'sign有效时间(s)', align: 'center', sorter: true, dataIndex: 'signTime', width: '7%' },
-  { title: '同账号最大在线数', align: 'center', sorter: true, dataIndex: 'maxOnlineCount', width: '8%' },
-  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', scopedSlots: { customRender: 'action' } }
+  { title: '软件名称', align: 'center', sorter: true, dataIndex: 'name', width: 170 },
+  { title: '软件skey', align: 'center', sorter: true, dataIndex: 'skey', width: 200 },
+  { title: '状态', align: 'center', sorter: true, dataIndex: 'status', width: 90, scopedSlots: { customRender: 'status' } },
+  { title: '类型', align: 'center', sorter: true, dataIndex: 'type', width: 90, scopedSlots: { customRender: 'type' } },
+  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'addTime' } },
+  { title: '数据加密秘钥', align: 'center', sorter: true, dataIndex: 'genKey', width: 180 },
+  { title: '数据加密与否', align: 'center', sorter: true, dataIndex: 'genStatus', width: 120, scopedSlots: { customRender: 'yesNo' } },
+  { title: '是否绑定机器码', align: 'center', sorter: true, dataIndex: 'bindDeviceCode', width: 140, scopedSlots: { customRender: 'yesNo' } },
+  { title: '注册情况', align: 'center', sorter: true, dataIndex: 'register', width: 110, scopedSlots: { customRender: 'register' } },
+  { title: '心跳有效时间(s)', align: 'center', sorter: true, dataIndex: 'heartTime', width: 140 },
+  { title: 'sign有效时间(s)', align: 'center', sorter: true, dataIndex: 'signTime', width: 140 },
+  { title: '同账号最大在线数', align: 'center', sorter: true, dataIndex: 'maxOnlineCount', width: 160 },
+  { title: '操作', dataIndex: 'action', align: 'center', fixed: 'right', width: 300, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
 ]
 
 export default {

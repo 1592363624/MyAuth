@@ -24,14 +24,13 @@ body {
 
     /**
      * ant-table-wrapper
-     * 覆盖的表格手机模式样式，如果想修改在手机上表格最低宽度，可以在这里改动
+     * 表格横向滚动由列宽与 scroll.x 控制，不再强制表格滚动容器最小宽度，
+     * 否则小屏下滚动容器本身宽于视口会被外层 overflow-x: hidden 裁掉，无法横向滚动。
      */
     .ant-table-wrapper {
+      width: 100%;
       .ant-table-content {
         overflow-y: auto;
-      }
-      .ant-table-body {
-        min-width: 800px;
       }
     }
     .topmenu {
@@ -306,14 +305,6 @@ body {
     }
   }
 
-  // 内容区
-  .layout-content {
-    margin: 24px 0px 0px;
-    height: 100%;
-    height: 64px;
-    padding: 0 12px 0 0;
-  }
-
   // footer
   .ant-layout-footer {
     padding: 0;
@@ -358,11 +349,8 @@ body {
   min-height: 100vh;
 
   .ant-layout-sider-children {
-    overflow-y: hidden;
-
-    &:hover {
-      overflow-y: auto;
-    }
+    // 菜单项较多或屏幕较矮时始终可纵向滚动，避免底部菜单被裁切
+    overflow-y: auto;
   }
 
   &.ant-fixed-sidemenu {
@@ -485,6 +473,176 @@ body {
 
     button {
       margin-right: 8px;
+    }
+  }
+}
+
+// ===================== 全局布局与多端适配规范 =====================
+
+// 表格：统一单元格换行与表头展示，操作列保持同行
+.table-operator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+}
+
+.ant-table-wrapper {
+  width: 100%;
+
+  .ant-table {
+    .ant-table-thead > tr > th {
+      white-space: nowrap;
+    }
+
+    .ant-table-tbody > tr > td {
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .table-action-col {
+    white-space: nowrap;
+
+    .ant-divider-vertical {
+      margin: 0 6px;
+    }
+
+    .ant-upload {
+      display: inline-block;
+      margin: 0;
+    }
+  }
+}
+
+// 搜索条件区：使用弹性换行，避免固定栅格列在小屏被挤压到不可用
+.table-page-search-wrapper {
+  .ant-form-inline {
+    > .ant-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    // 展开条件的外层 div 不产生布局盒，让内部列直接参与弹性换行
+    > .ant-row > div:not(.ant-col) {
+      display: contents;
+    }
+
+    > .ant-row > .ant-col,
+    > .ant-row > div:not(.ant-col) > .ant-col {
+      // 不允许被压窄到低于最小可用宽度，空间不足时自动换行
+      flex: 1 0 165px;
+      width: auto !important;
+      max-width: 240px;
+    }
+
+    // 首个带“条件查询”标签的列适当加宽
+    > .ant-row > .ant-col:first-child {
+      flex-basis: 210px;
+    }
+
+    // 末尾按钮列按内容宽度展示，按钮始终成组同行并靠右对齐
+    > .ant-row > .ant-col:last-child {
+      flex: 0 1 auto;
+      max-width: none;
+      margin-left: auto;
+    }
+
+    > .ant-row > .ant-col > .ant-form-item {
+      width: 100%;
+    }
+  }
+}
+
+// 弹窗：限制最大尺寸，内容超出时内部纵向滚动，避免底部字段和按钮被遮挡
+.ant-modal {
+  max-width: calc(100vw - 32px);
+}
+
+.ant-modal-body {
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+@media (max-width: 1199px) {
+  .layout.ant-layout {
+    &.mobile,
+    &.tablet {
+      .ant-layout-content {
+        margin: 16px 12px 0 !important;
+      }
+
+      // 多页签负边距与内容区 12px 边距保持一致，避免右侧溢出视口
+      .ant-pro-multi-tab {
+        margin: -15px -12px 24px -12px;
+      }
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  // 小屏取消固定列浮层，固定列内容回到主表格随横向滚动查看，避免浮层遮挡大部分表格
+  .ant-table-fixed-left,
+  .ant-table-fixed-right {
+    display: none;
+  }
+
+  .ant-table-fixed-columns-in-body {
+    color: inherit !important;
+
+    > * {
+      visibility: visible !important;
+    }
+  }
+
+  .ant-modal {
+    width: calc(100vw - 24px) !important;
+    top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .ant-modal-body {
+    max-height: calc(100vh - 190px);
+  }
+
+  // 移动端弹窗表单改为上下堆叠，避免标签列过窄导致文字换行错乱
+  .ant-modal {
+    .ant-form-item {
+      flex-direction: column;
+      align-items: stretch;
+
+      .ant-form-item-label {
+        width: 100% !important;
+        padding: 0 0 4px;
+        line-height: 1.5;
+        text-align: left;
+        white-space: normal;
+
+        label {
+          white-space: normal;
+        }
+      }
+
+      .ant-form-item-control-wrapper {
+        width: 100% !important;
+      }
+    }
+  }
+
+  // 手机端搜索条件输入框占满整行宽度，避免右侧留白不均
+  .table-page-search-wrapper {
+    .ant-form-inline > .ant-row > .ant-col,
+    .ant-form-inline > .ant-row > div:not(.ant-col) > .ant-col,
+    .ant-form-inline > .ant-row > .ant-col:first-child {
+      flex: 1 1 100%;
+      max-width: 100%;
+    }
+
+    .ant-form-inline > .ant-row > .ant-col:last-child {
+      flex: 0 1 auto;
+      margin-left: auto;
     }
   }
 }

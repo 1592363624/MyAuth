@@ -133,17 +133,10 @@ export default {
 
 <style lang="less">
 .data-log {
-  // min-width: 400px;
-  max-width: 600px;
-  // height: 50%;
-  overflow: visible;
-  margin: auto;
-  margin-top: 25px;
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  right: 0;
+  max-width: 680px;
+  margin: 24px auto 0;
+  padding: 0 16px 48px;
+  box-sizing: border-box;
 
   h1 {
     font-size: 24px;
@@ -154,10 +147,7 @@ export default {
   }
   .tag-view {
     line-height: 25px;
-  }
-
-  .time-line {
-    // width: 300px;
+    word-break: break-word;
   }
 
   .dots {

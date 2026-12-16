@@ -2,7 +2,7 @@
   <div>
     <a-modal
       :title="this.title"
-      width="40%"
+      width="600px"
       :visible="visible"
       @ok="handleSubmit"
       @cancel="() => { this.visible = false }">
@@ -10,7 +10,7 @@
         <a-list v-if="data.length > 0">
           <RecycleScroller
             v-infinite-scroll="handleInfiniteOnLoad"
-            style="height: 400px"
+            class="online-scroller"
             :items="data"
             :item-size="160"
             key-field="token"
@@ -142,5 +142,12 @@ export default {
   overflow: auto;
   padding: 8px 24px;
   height: 300px;
+}
+
+/* 在线设备列表高度随视口自适应，避免小屏下超出弹窗可视区域 */
+.online-scroller {
+  height: 400px;
+  max-height: calc(100vh - 360px);
+  min-height: 240px;
 }
 </style>

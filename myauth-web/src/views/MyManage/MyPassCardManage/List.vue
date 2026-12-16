@@ -144,7 +144,7 @@
       :pagination="pagination"
       :loading="loading"
       :rowSelection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
-      :scroll="{x:1000}"
+      :scroll="{ x: 1280 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -211,15 +211,15 @@ import TokenCache from '@/utils/cache/TokenCache'
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '管理员Id', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: '8%' },
-  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: '12%' },
-  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: '8%' },
-  { title: '秒数', align: 'center', sorter: true, dataIndex: 'seconds', width: '8%' },
-  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '使用时间', align: 'center', sorter: true, dataIndex: 'letTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '使用人账号', align: 'center', sorter: true, dataIndex: 'letUser', width: '8%', scopedSlots: { customRender: 'user' } },
-  { title: '卡密状态', align: 'center', sorter: true, dataIndex: 'status', scopedSlots: { customRender: 'status' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 160 },
+  { title: '管理员Id', align: 'center', sorter: true, dataIndex: 'fromAdminId', width: 100 },
+  { title: '卡密', align: 'center', sorter: true, dataIndex: 'ckey', width: 210 },
+  { title: '点数', align: 'center', sorter: true, dataIndex: 'point', width: 85 },
+  { title: '秒数', align: 'center', sorter: true, dataIndex: 'seconds', width: 85 },
+  { title: '添加时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '使用时间', align: 'center', sorter: true, dataIndex: 'letTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '使用人账号', align: 'center', sorter: true, dataIndex: 'letUser', width: 150, scopedSlots: { customRender: 'user' } },
+  { title: '卡密状态', align: 'center', sorter: true, dataIndex: 'status', width: 100, scopedSlots: { customRender: 'status' } }
 ]
 
 export default {

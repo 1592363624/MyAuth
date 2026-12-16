@@ -195,7 +195,7 @@
       :dataSource="data"
       :pagination="pagination"
       :loading="loading"
-      :scroll="{x:2000}"
+      :scroll="{ x: 1345 }"
       @change="handleTableChange"
       :bordered="true"
       size="small"
@@ -267,16 +267,16 @@
 import { listMixin } from '@/utils/listMixin'
 
 const columns = [
-  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: '8%' },
-  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: '8%' },
-  { title: '所属事件', align: 'center', sorter: true, dataIndex: 'fromEventName', width: '8%' },
-  { title: '点数变动值', align: 'center', sorter: true, dataIndex: 'point', width: '8%' },
-  { title: '变动后点数', align: 'center', sorter: true, dataIndex: 'afterPoint', width: '8%' },
-  { title: '秒数变动值', align: 'center', sorter: true, dataIndex: 'seconds', width: '8%' },
-  { title: '变动后秒数', align: 'center', sorter: true, dataIndex: 'afterSeconds', width: '8%' },
-  { title: '变动账号', align: 'center', sorter: true, dataIndex: 'fromUser', width: '8%' },
-  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: '8%', scopedSlots: { customRender: 'time' } },
-  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: '8%', scopedSlots: { customRender: 'longText' } }
+  { title: '所属软件', align: 'center', sorter: true, dataIndex: 'fromSoftName', width: 150 },
+  { title: '所属版本', align: 'center', sorter: true, dataIndex: 'fromVer', width: 100 },
+  { title: '所属事件', align: 'center', sorter: true, dataIndex: 'fromEventName', width: 140 },
+  { title: '点数变动值', align: 'center', sorter: true, dataIndex: 'point', width: 110 },
+  { title: '变动后点数', align: 'center', sorter: true, dataIndex: 'afterPoint', width: 110 },
+  { title: '秒数变动值', align: 'center', sorter: true, dataIndex: 'seconds', width: 110 },
+  { title: '变动后秒数', align: 'center', sorter: true, dataIndex: 'afterSeconds', width: 110 },
+  { title: '变动账号', align: 'center', sorter: true, dataIndex: 'fromUser', width: 130 },
+  { title: '变动时间', align: 'center', sorter: true, dataIndex: 'addTime', width: 165, scopedSlots: { customRender: 'time' } },
+  { title: '备注', align: 'center', sorter: true, dataIndex: 'remark', width: 220, scopedSlots: { customRender: 'longText' } }
   // { title: '操作', dataIndex: 'action', align:'center', scopedSlots: { customRender: 'action' } }
 ]
 

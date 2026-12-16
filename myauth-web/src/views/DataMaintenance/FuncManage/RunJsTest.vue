@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :title="this.title"
-    width="40%"
+    width="600px"
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="()=>{this.visible=false;}"
@@ -42,56 +42,48 @@
             v-model="entity.parametersJson"
             autocomplete="off"
           /> -->
-          <a-input
-            placeholder="c1"
-            style="width:100px;"
-            v-model="data.c1"
-          />
-          <a-input
-            placeholder="c2"
-            style="width:100px;"
-            v-model="data.c2"
-          />
-          <a-input
-            placeholder="c3"
-            style="width:100px;"
-            v-model="data.c3"
-          />
-          <a-input
-            placeholder="c4"
-            style="width:100px;"
-            v-model="data.c4"
-          />
-          <a-input
-            placeholder="5"
-            style="width:100px;"
-            v-model="data.c5"
-          />
-          <a-input
-            placeholder="c6"
-            style="width:100px;"
-            v-model="data.c6"
-          />
-          <a-input
-            placeholder="c7"
-            style="width:100px;"
-            v-model="data.c7"
-          />
-          <a-input
-            placeholder="c8"
-            style="width:100px;"
-            v-model="data.c8"
-          />
-          <a-input
-            placeholder="c9"
-            style="width:100px;"
-            v-model="data.c9"
-          />
-          <a-input
-            placeholder="c10"
-            style="width:100px;"
-            v-model="data.c10"
-          />
+          <div class="js-params">
+            <a-input
+              placeholder="c1"
+              v-model="data.c1"
+            />
+            <a-input
+              placeholder="c2"
+              v-model="data.c2"
+            />
+            <a-input
+              placeholder="c3"
+              v-model="data.c3"
+            />
+            <a-input
+              placeholder="c4"
+              v-model="data.c4"
+            />
+            <a-input
+              placeholder="5"
+              v-model="data.c5"
+            />
+            <a-input
+              placeholder="c6"
+              v-model="data.c6"
+            />
+            <a-input
+              placeholder="c7"
+              v-model="data.c7"
+            />
+            <a-input
+              placeholder="c8"
+              v-model="data.c8"
+            />
+            <a-input
+              placeholder="c9"
+              v-model="data.c9"
+            />
+            <a-input
+              placeholder="c10"
+              v-model="data.c10"
+            />
+          </div>
         </a-form-model-item>
 
         <a-form-model-item label="执行结果">
@@ -182,6 +174,21 @@ export default {
   }
 }
 </script>
+
+<style lang="less" scoped>
+.js-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .ant-input {
+    flex: 1 1 100px;
+    width: 100px;
+    min-width: 100px;
+    max-width: 160px;
+  }
+}
+</style>
 
 <style>
 </style>

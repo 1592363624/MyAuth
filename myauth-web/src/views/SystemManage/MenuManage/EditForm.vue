@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :title="this.title"
-    width="40%"
+    width="600px"
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="handleSubmit"
