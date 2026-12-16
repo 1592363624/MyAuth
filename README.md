@@ -315,12 +315,12 @@ proxy_buffering off;
 
 ### 8. 公开共享文件（社区资源底座）
 
-`ma_cloud_file` 新增 `category`（分类）、`is_public`（公开标记）、`title`（展示标题）、`meta_json`（扩展元数据，上限 128KB），启动时由 `CloudSchemaService` 幂等补列补索引；无 DDL 权限时按 `db/cloud_storage_migration.sql` 手工迁移。
+`ma_cloud_file` 新增 `category`（分类）、`is_public`（公开标记）、`title`（展示标题）、`meta_json`（扩展元数据，上限 128KB），启动时由 `CloudSchemaService` 幂等补列补索引；无 DDL 权限时按 `db/cloud_storage_migration.sql` 手工迁移。字段未就绪时鉴权拦截器会对配置云接口返回明确的迁移提示，而不是通用 500。
 
 - 上传带 `public=1` 时固定存于个人空间，可附带 `category`/`title`/`meta`（JSON 字符串）；仍受上传审核开关约束，待审/拒绝文件不会出现在公开列表。
 - 公开列表/详情仅返回同 `from_soft_id`（同软件）内 `status=1`、`is_public=1` 且 `audit_status IN (0,2)` 的文件，包含 `meta` 原文；`canDownload` 对公开文件为 true。
 - 文件内容下载走 `GET /cloud/files/{id}/content`（需 token 头，支持 Range、流量统计与审计日志）。
-- 典型用法：`palworld-server-tool` 的玩家端「BOSS 模板工坊」把模板 JSON 作为 `category=boss_template`、展示图片作为 `category=boss_template_image` 公开上传，`meta_json` 存放标题/介绍/作者/难度/标签/图片引用，实现跨服务器实例的模板共享。
+- 典型用法：`palworld-server-tool` 的管理端「BOSS 模板工坊」（服务器活动运营 → 模板工坊）把模板 JSON 作为 `category=boss_template`、展示图片作为 `category=boss_template_image` 公开上传，`meta_json` 存放标题/介绍/作者/难度/标签/图片引用，实现跨服务器实例的模板共享。
 
 ---
 

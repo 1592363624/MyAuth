@@ -21,6 +21,13 @@ public class CloudSchemaService {
     @Resource
     private JdbcTemplate jdbcTemplate;
 
+    /** ma_cloud_file 公开共享扩展字段是否就绪（缺失时配置云接口返回明确迁移提示） */
+    private volatile boolean fileSchemaReady = false;
+
+    public boolean isFileSchemaReady() {
+        return fileSchemaReady;
+    }
+
     @PostConstruct
     public void initSchema() {
         createTable("ma_cloud_file",
@@ -124,8 +131,29 @@ public class CloudSchemaService {
 
         addConfigColumns();
         addFileColumns();
+        fileSchemaReady = checkFileSchemaReady();
         seedMenus();
         log.info("配置云模块数据库结构已就绪（表 6 张，配置项 11 项）");
+    }
+
+    /** 校验公开共享扩展字段是否全部存在（老库无 DDL 权限时用于给出明确提示） */
+    private boolean checkFileSchemaReady() {
+        try {
+            Integer cnt = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() " +
+                            "AND LOWER(TABLE_NAME) = 'ma_cloud_file' " +
+                            "AND LOWER(COLUMN_NAME) IN ('category', 'is_public', 'title', 'meta_json')",
+                    Integer.class);
+            boolean ready = cnt != null && cnt >= 4;
+            if (!ready) {
+                log.error("配置云数据表 ma_cloud_file 缺少公开共享字段（category/is_public/title/meta_json），" +
+                        "请在 MyAuth 数据库手动执行 db/cloud_storage_migration.sql");
+            }
+            return ready;
+        } catch (Exception e) {
+            log.warn("检查配置云数据表字段失败: {}", e.getMessage());
+            return false;
+        }
     }
 
     /** 公开共享 / 分类 / 元数据列（老库自动补齐，幂等） */

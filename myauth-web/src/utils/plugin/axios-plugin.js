@@ -29,7 +29,8 @@ Axios.interceptors.request.use(config => {
   //     Object.keys(config.data).forEach(key => formData.append(key, config.data[key]))
   //     config.data = formData
   // }
-  const isCloud = config.url && config.url.indexOf('/cloud/') >= 0
+  // 只跳过用户配置云 /myauth/cloud/**；管理端 /myauth/web/cloud/** 仍需管理员 token
+  const isCloud = config.url && config.url.indexOf('/myauth/cloud/') >= 0
   if (TokenCache.getToken() && !isCloud) {
     config.headers.token = TokenCache.getToken()
   }
@@ -43,7 +44,7 @@ Axios.interceptors.response.use(res => {
   // console.info("返回正常:", res)
   // console.info("serverConfig:", serverConfig)
   // 配置云是独立登录体系：401/403 由页面提示处理，不触发后台管理员会话跳转
-  const isCloud = res.config && res.config.url && res.config.url.indexOf('/cloud/') >= 0
+  const isCloud = res.config && res.config.url && res.config.url.indexOf('/myauth/cloud/') >= 0
   if (res.data && !isCloud) {
     // 自定义错误处理
     if (res.data.code == 401 || res.data.code == 402 || res.data.code == 403 || res.data.code == 405) {

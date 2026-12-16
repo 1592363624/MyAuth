@@ -25,6 +25,8 @@ public class CloudAuthInterceptor implements HandlerInterceptor {
     private CloudAuthService authService;
     @Resource
     private CloudAccessGuard accessGuard;
+    @Resource
+    private CloudSchemaService schemaService;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -33,6 +35,11 @@ public class CloudAuthInterceptor implements HandlerInterceptor {
         }
         if (method.getMethodAnnotation(CloudPublic.class) != null) {
             return true;
+        }
+        if (!schemaService.isFileSchemaReady()) {
+            writeError(response, 500, "配置云数据表缺少新增字段（category/is_public/title/meta_json），" +
+                    "请在 MyAuth 数据库执行 db/cloud_storage_migration.sql 后重启服务");
+            return false;
         }
         try {
             String token = firstNonBlank(request.getHeader("token"), request.getParameter("token"));
