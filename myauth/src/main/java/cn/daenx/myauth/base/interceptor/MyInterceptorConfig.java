@@ -29,6 +29,11 @@ public class MyInterceptorConfig implements WebMvcConfigurer {
         return new BanCheckInterceptor();
     }
 
+    @Bean
+    public cn.daenx.myauth.cloud.CloudAuthInterceptor cloudAuthInterceptor() {
+        return new cn.daenx.myauth.cloud.CloudAuthInterceptor();
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 第1个：请求解析 + 管理员鉴权
@@ -46,5 +51,9 @@ public class MyInterceptorConfig implements WebMvcConfigurer {
                 .addPathPatterns("/soft/**", "/web/**", "/file/**")
                 .excludePathPatterns("/test/**")
                 .order(3);
+        // 第4个：配置云鉴权（独立路径，不经过软件签名体系，公开接口用 @CloudPublic 跳过）
+        registry.addInterceptor(cloudAuthInterceptor())
+                .addPathPatterns("/cloud/**")
+                .order(4);
     }
 }

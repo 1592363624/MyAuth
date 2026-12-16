@@ -50,11 +50,35 @@ public class ConfigController {
         if (CheckUtils.isObjectEmpty(config.getSeoTitle()) && CheckUtils.isObjectEmpty(config.getSeoKeywords()) && CheckUtils.isObjectEmpty(config.getSeoDescription())
                 && CheckUtils.isObjectEmpty(config.getOpenApiKey())
                 && CheckUtils.isObjectEmpty(config.getDlDir()) && CheckUtils.isObjectEmpty(config.getDlUrlPrefix())
-                && CheckUtils.isObjectEmpty(config.getDlPageBase()) && CheckUtils.isObjectEmpty(config.getDlTicketTtl())) {
+                && CheckUtils.isObjectEmpty(config.getDlPageBase()) && CheckUtils.isObjectEmpty(config.getDlTicketTtl())
+                && CheckUtils.isObjectEmpty(config.getCloudDir()) && CheckUtils.isObjectEmpty(config.getCloudUrlPrefix())
+                && CheckUtils.isObjectEmpty(config.getCloudEnabled())
+                && CheckUtils.isObjectEmpty(config.getCloudUploadAudit()) && CheckUtils.isObjectEmpty(config.getCloudDownloadAudit())
+                && CheckUtils.isObjectEmpty(config.getCloudMaxFileSizeMb()) && CheckUtils.isObjectEmpty(config.getCloudUserQuotaMb())
+                && CheckUtils.isObjectEmpty(config.getCloudDailyTrafficMb()) && CheckUtils.isObjectEmpty(config.getCloudRateLimitHour())
+                && CheckUtils.isObjectEmpty(config.getCloudSessionTtl()) && CheckUtils.isObjectEmpty(config.getCloudTicketTtl())) {
             return Result.error("参数不能全部为空");
         }
         if (config.getDlTicketTtl() != null && config.getDlTicketTtl() <= 0) {
             return Result.error("下载票据有效期必须大于0秒");
+        }
+        if (config.getCloudMaxFileSizeMb() != null && config.getCloudMaxFileSizeMb() <= 0) {
+            return Result.error("配置云单文件大小上限必须大于0MB");
+        }
+        if (config.getCloudUserQuotaMb() != null && config.getCloudUserQuotaMb() <= 0) {
+            return Result.error("配置云用户配额必须大于0MB");
+        }
+        if (config.getCloudDailyTrafficMb() != null && config.getCloudDailyTrafficMb() <= 0) {
+            return Result.error("配置云每日流量上限必须大于0MB");
+        }
+        if (config.getCloudRateLimitHour() != null && config.getCloudRateLimitHour() <= 0) {
+            return Result.error("配置云每小时请求次数必须大于0");
+        }
+        if (config.getCloudSessionTtl() != null && config.getCloudSessionTtl() <= 0) {
+            return Result.error("配置云会话有效期必须大于0秒");
+        }
+        if (config.getCloudTicketTtl() != null && config.getCloudTicketTtl() <= 0) {
+            return Result.error("配置云下载票据有效期必须大于0秒");
         }
         return configService.editConfig(config);
     }

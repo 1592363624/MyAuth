@@ -66,4 +66,59 @@ public class Config extends Model {
      * 登录下载票据有效期（秒）
      */
     private Integer dlTicketTtl;
+
+    /**
+     * 配置云存储模块总开关：0=关闭，1=开启
+     */
+    private Integer cloudEnabled;
+
+    /**
+     * 上传是否需管理员审核：0=免审，1=需审核
+     */
+    private Integer cloudUploadAudit;
+
+    /**
+     * 下载是否需管理员审核：0=免审，1=需审核
+     */
+    private Integer cloudDownloadAudit;
+
+    /**
+     * 配置云存储目录（与安装包目录隔离）
+     */
+    private String cloudDir;
+
+    /**
+     * 配置云分享链接前缀
+     */
+    private String cloudUrlPrefix;
+
+    /**
+     * 单文件大小上限（MB）
+     */
+    private Integer cloudMaxFileSizeMb;
+
+    /**
+     * 单用户存储配额（MB）
+     */
+    private Integer cloudUserQuotaMb;
+
+    /**
+     * 单用户每自然日下载流量上限（MB）
+     */
+    private Integer cloudDailyTrafficMb;
+
+    /**
+     * 单用户/单IP每小时请求次数上限
+     */
+    private Integer cloudRateLimitHour;
+
+    /**
+     * 配置云登录会话有效期（秒）
+     */
+    private Integer cloudSessionTtl;
+
+    /**
+     * 临时下载票据有效期（秒）
+     */
+    private Integer cloudTicketTtl;
 }

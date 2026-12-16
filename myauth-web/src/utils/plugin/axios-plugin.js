@@ -29,7 +29,8 @@ Axios.interceptors.request.use(config => {
   //     Object.keys(config.data).forEach(key => formData.append(key, config.data[key]))
   //     config.data = formData
   // }
-  if (TokenCache.getToken()) {
+  const isCloud = config.url && config.url.indexOf('/cloud/') >= 0
+  if (TokenCache.getToken() && !isCloud) {
     config.headers.token = TokenCache.getToken()
   }
   return config
@@ -41,7 +42,9 @@ Axios.interceptors.request.use(config => {
 Axios.interceptors.response.use(res => {
   // console.info("返回正常:", res)
   // console.info("serverConfig:", serverConfig)
-  if (res.data) {
+  // 配置云是独立登录体系：401/403 由页面提示处理，不触发后台管理员会话跳转
+  const isCloud = res.config && res.config.url && res.config.url.indexOf('/cloud/') >= 0
+  if (res.data && !isCloud) {
     // 自定义错误处理
     if (res.data.code == 401 || res.data.code == 402 || res.data.code == 403 || res.data.code == 405) {
       // 401未传递token参数

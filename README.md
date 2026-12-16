@@ -214,4 +214,114 @@ proxy_buffering off;
 - 生产配置的唯一权威来源 = GitHub Secrets，服务器上的 `config/application.yml` 只是 Secrets 的"落地副本"，每次部署刷新。
 
 
+---
+
+## 九、配置云模块（轻量对象存储 / 配置同步）
+
+新增独立于「版本安装包下载」的轻量文件模块，供登录用户上传配置文件或小文件、跨设备同步、在授权范围内共享。
+后端包：`myauth/src/main/java/cn/daenx/myauth/cloud/`；前端页面：`myauth-web/src/views/Cloud/ConfigCenter.vue`、`myauth-web/src/views/SystemManage/CloudAudit/List.vue`。
+
+### 1. 模块边界
+
+| 维度 | 配置云 | 版本安装包下载（既有功能） |
+| --- | --- | --- |
+| 使用对象 | 登录的软件用户（`skey + user`） | 终端用户/公开访客 |
+| 文件用途 | 配置文件、小文件、资料同步 | 软件安装包 |
+| 存储目录 | `ma_config.cloud_dir`，默认 `./cloudfiles` | `ma_config.dl_dir`，默认 `./files` |
+| 鉴权 | `/cloud/**` 独立拦截器 + token | `/dl/**` 公开 / 下载票据 |
+| 审核 | 上传、下载均可独立开关 | 无 |
+| 数据表 | `ma_cloud_*`（6 张） | `ma_version_*` |
+
+不修改既有 `ma_soft` / `ma_user` 账号体系；配置云身份始终落到 `(softId, user)` 二元组，不引入第二套账号。
+配置云不暴露磁盘路径，所有下载必须经后端接口，才能执行鉴权、限流、计数与审核。
+
+### 2. 核心功能
+
+1. 上传：`POST /cloud/upload`（multipart），落盘到 jar 外部目录，计算 SHA-256，记录元数据。
+2. 同步：登录用户在其他电脑登录后 `GET /cloud/files` 拉取自己的文件列表，按需下载。
+3. 共享空间：创建空间（资料入口），按用户授权；权限位 `1=下载`、`2=上传`、`3=两者`。
+4. 分享链接：`POST /cloud/shares` 生成带过期时间与最大下载次数的链接；可停用、查看下载次数。
+5. 下载：免审核时直接签发短期票据；需审核时先提交申请，管理员通过后签发票据。
+6. 流式下载：支持 Range 断点续传、`Content-Disposition` 原始文件名、按实际传输字节计数。
+7. 管理端：`/web/cloud/overview`、`/web/cloud/audits`、`/web/cloud/audit`、`/web/cloud/files`。
+8. 运行配置全部在后台「系统管理 → 系统设置 → 配置云」维护，保存即生效，不改 GitHub Secret。
+
+### 3. 权限规则
+
+| 操作 | 规则 |
+| --- | --- |
+| 登录 | `/cloud/login` 校验 `skey + 账号 + 密码/卡密`；软件停用/维护、账号禁用、授权过期、账号封禁均拒绝 |
+| token | 支持两类：① `/cloud/login` 签发的 `cs_` 会话 token（Redis，带 TTL）；② 客户端 `/soft/login` 返回的加密 token（需仍在 Redis 在线状态且未过期）。两类都按 `(softId, user)` 归一化 |
+| 个人文件 | 仅上传者本人可见/下载/删除；他人无隐式权限 |
+| 共享空间 | 创建者拥有全部权限；其他用户仅按授权位操作，过期授权自动失效 |
+| 分享链接 | 链接即凭证，无需登录；受有效期、最大下载次数、下载审核状态与流量限制约束 |
+| 审核中文件 | 仅上传者本人可见；他人下载与分享链接均被拒绝，审核通过后放行 |
+| 管理员操作 | `/web/cloud/**` 走既有 `@AdminLogin`（超级管理员角色）鉴权 |
+| 越权防护 | 所有文件/空间/分享查询均带 `from_soft_id` 条件；下载时二次校验文件状态、审核状态与票据有效期 |
+
+访问频率按「用户 + IP」双维度每小时计数，任一超限返回 429；下载流量按用户按自然日累计，达到上限后只传输剩余额度，后续请求返回 429。
+
+### 4. 审核流程
+
+1. **上传审核**（`cloud_upload_audit=1`）：上传成功写入 `audit_status=1`；仅上传者可见。管理员在「系统管理 → 配置云审核 → 上传审核」通过（`2`）或拒绝（`3`）；拒绝时同步停用该文件的分享链接。
+2. **下载审核**（`cloud_download_audit=1`）：用户点击下载生成 `ma_cloud_download_request(status=1)`；管理员通过后写入短期票据（TTL 由 `cloud_ticket_ttl` 控制），用户在「下载申请」页看到可用链接；拒绝后不签发票据。新建分享链接同样进入待审（`ma_cloud_share.status=2`），在「下载审核」列表中按「类型=share」通过后链接才生效。
+3. 两个开关相互独立：可只审上传、只审下载、都审或都不审；切换开关后立即按新规则执行，历史待审记录仍需管理员处理。
+4. 每次审核写 `ma_cloud_access_log`，包含操作人、对象、结论与备注。
+
+### 5. 异常处理
+
+- 鉴权失败返回 401（未登录/token 失效）、403（禁用/过期/封禁/无权限），响应体统一为 `Result` 结构。
+- 限流/配额/流量超限返回 429，并给出明确提示；上传超过单文件上限、配额不足返回明确错误。
+- 文件记录写入失败时删除已落盘的临时文件，避免出现孤儿文件；下载中断按实际传输字节计数。
+- 数据库无 DDL 权限时启动不阻塞，只记录告警日志；按 `myauth/src/main/resources/db/cloud_storage_migration.sql` 手工迁移。
+- Redis 故障时限流计数放行并告警，避免影响主流程；会话 token 依赖 Redis，失效后重新登录。
+- 路径穿越文件名被拒绝；磁盘文件名使用 UUID，不使用用户提交的文件名拼接路径。
+
+### 6. 验收要点
+
+1. 未登录调用 `/cloud/files`、`/cloud/upload` 返回 401；过期/伪造 token 返回 401。
+2. 账号 A 无法列出、下载、删除账号 B 的个人文件；越权访问返回 403。
+3. 用户 A 给 B 授予「仅下载」后，B 能看到并下载共享空间文件，但上传被拒绝；撤销授权后立即失效。
+4. 开启上传审核后，新文件对所有非上传者不可见/不可下载；管理员拒绝后分享链接失效。
+5. 开启下载审核后，未审核的下载申请没有下载链接；通过后链接在 `cloud_ticket_ttl` 内可用，过期返回 401。
+6. 分享链接达到最大下载次数或过期后返回 429/403；停用后立即失效。
+7. 上传超过 `cloud_max_file_size_mb` 被拒绝；用户累计文件超过 `cloud_user_quota_mb` 被拒绝。
+8. 每小时请求次数超过 `cloud_rate_limit_hour` 返回 429；当日流量超过 `cloud_daily_traffic_mb` 后无法继续下载。
+9. 下载支持 Range 分段；`ma_cloud_access_log` 中 `download` 记录的字节数与响应实际传输量一致。
+10. 后台修改审核/限额配置保存后立即生效，无需改 GitHub Secret、无需重启。
+11. 删除软件/清理数据时需同时处理 `ma_cloud_*` 表与 `cloud_dir` 下对应文件（当前版本文件 API 删除只标记元数据，物理清理由管理员执行）。
+12. 新部署执行迁移脚本后，超级管理员菜单出现「配置云审核」；老库由启动程序自动幂等补列补菜单。
+
+### 7. 主要接口速查
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/cloud/login` | 账号登录，返回会话 token |
+| POST | `/cloud/upload` | 上传文件（multipart，字段 `file`/`spaceId`/`description`，可选 `public`/`category`/`title`/`meta`） |
+| GET | `/cloud/files` | 我的文件 + 已授权空间文件 |
+| GET | `/cloud/public/files` | 公开文件列表（同软件内可见，支持 `category`/`keyword`/`limit`） |
+| GET | `/cloud/public/file/{id}` | 公开文件详情 |
+| GET | `/cloud/files/{id}/content` | 登录用户直接读取文件内容（公开文件/本人文件/授权空间文件，支持 Range） |
+| GET/POST | `/cloud/spaces` | 共享空间列表 / 创建 |
+| POST/GET/DELETE | `/cloud/grants` | 空间授权 |
+| POST/GET | `/cloud/shares` | 创建 / 查看分享链接 |
+| POST | `/cloud/downloadTicket` | 申请下载（免审直接给链接） |
+| GET | `/cloud/downloadRequests` | 查看下载审核进度 |
+| GET | `/cloud/s/{token}` | 分享直链下载（公开） |
+| GET | `/cloud/dl/{ticket}` | 票据下载（公开） |
+| GET/POST | `/web/cloud/audits`、`/web/cloud/audit` | 管理员审核 |
+
+公开入口：`{站点根}/#/Cloud/config?skey=xxx`。
+
+### 8. 公开共享文件（社区资源底座）
+
+`ma_cloud_file` 新增 `category`（分类）、`is_public`（公开标记）、`title`（展示标题）、`meta_json`（扩展元数据，上限 128KB），启动时由 `CloudSchemaService` 幂等补列补索引；无 DDL 权限时按 `db/cloud_storage_migration.sql` 手工迁移。
+
+- 上传带 `public=1` 时固定存于个人空间，可附带 `category`/`title`/`meta`（JSON 字符串）；仍受上传审核开关约束，待审/拒绝文件不会出现在公开列表。
+- 公开列表/详情仅返回同 `from_soft_id`（同软件）内 `status=1`、`is_public=1` 且 `audit_status IN (0,2)` 的文件，包含 `meta` 原文；`canDownload` 对公开文件为 true。
+- 文件内容下载走 `GET /cloud/files/{id}/content`（需 token 头，支持 Range、流量统计与审计日志）。
+- 典型用法：`palworld-server-tool` 的玩家端「BOSS 模板工坊」把模板 JSON 作为 `category=boss_template`、展示图片作为 `category=boss_template_image` 公开上传，`meta_json` 存放标题/介绍/作者/难度/标签/图片引用，实现跨服务器实例的模板共享。
+
+---
+
 ### 自用改  https://www.myauthx.cn/  的项目

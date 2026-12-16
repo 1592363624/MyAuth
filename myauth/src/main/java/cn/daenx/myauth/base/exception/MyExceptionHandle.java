@@ -32,6 +32,15 @@ public class MyExceptionHandle {
 
 
     /**
+     * 配置云业务异常：保留业务状态码与提示
+     */
+    @ExceptionHandler(cn.daenx.myauth.cloud.CloudException.class)
+    public Result<?> cloudException(cn.daenx.myauth.cloud.CloudException e) {
+        log.info("配置云业务异常: code={}, msg={}", e.getCode(), e.getMessage());
+        return Result.error(e.getCode(), e.getMessage());
+    }
+
+    /**
      * NotBlank异常处理
      * @param e MethodArgumentNotValidException
      * @return Result

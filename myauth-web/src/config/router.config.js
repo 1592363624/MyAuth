@@ -34,5 +34,11 @@ export const constantRouterMap = [
     path: '/Soft/download',
     name: 'Download',
     component: () => import('@/views/InfoManage/SoftManage/Download')
+  },
+  // 配置云：登录用户跨设备同步配置（公开页面，内部自行校验 token）
+  {
+    path: '/Cloud/config',
+    name: 'ConfigCenter',
+    component: () => import('@/views/Cloud/ConfigCenter')
   }
 ]
