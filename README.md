@@ -324,4 +324,40 @@ proxy_buffering off;
 
 ---
 
+## 十、用户画像与软件统计扩展
+
+后台「数据看板」在原有统计基础上新增 KPI 卡片、每软件明细、用户画像分页与增长趋势。
+
+### 1. 统计口径
+
+| 指标 | 来源 | 说明 |
+| --- | --- | --- |
+| 点数余额 | `ma_user.point` | 用户当前点数 |
+| 累计获得/消耗点数 | `ma_plog.point` | 正数变动之和 / 负数变动绝对值之和；卡密使用、事件、管理员调整点数均写流水 |
+| 授权状态 | `ma_user.auth_time` | `-1`=永久；大于当前时间=有效；小于当前时间=已过期 |
+| 在线时长 | `ma_user_login_session` | 登录建会话，心跳按间隔累加，主动离线补齐最后一段；未离线会话按 `last_active_time` 估算尾部（上限 1 小时） |
+| 登录日期/次数 | `ma_user_login_session` | 按 `login_time` 统计，登录天数按自然日去重 |
+| 当前在线 | Redis `user:{softId}:*` | 沿用原有口径，非会话表推算 |
+
+### 2. 新增数据表
+
+- `ma_user_login_session`：登录会话、心跳累计在线秒数、IP/设备/版本。
+- `ma_user_daily_stat`：按天聚合登录次数与在线秒数。
+
+两表由 `UserStatSchemaService` 启动时幂等创建；无 DDL 权限时手动执行 `myauth/src/main/resources/db/user_statistics_migration.sql`。
+
+### 3. 埋点与接口
+
+- 客户端 `login` / `heart` / `offLine` 成功后分别写会话创建、时长累加、离线关闭；统计写入失败只记日志，不影响主流程。
+- 新增接口（管理员登录态）：
+  - `POST /web/getUserStatOverview`：总览 KPI。
+  - `POST /web/getUserProfileList`：用户画像分页（软件、授权状态、关键字、登录时间筛选，支持排序）。
+  - `POST /web/getUserProfileDetail`：单用户画像与最近会话/点数流水。
+  - `POST /web/getUserStatTrend`：近 7/14/30 天新增、登录、点数、在线趋势。
+- `/web/getAllSoftStatisData` 改为一次聚合查询，新增授权/点数/在线字段，保留原有 `allCount`、`nearly1/7/30`、`onlineCount` 字段。
+
+> 注意：统计表从新版本部署后才开始积累历史；部署前的在线时长与登录日期无法回溯。
+
+---
+
 ### 自用改  https://www.myauthx.cn/  的项目

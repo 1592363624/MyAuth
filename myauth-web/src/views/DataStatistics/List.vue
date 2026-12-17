@@ -1,5 +1,29 @@
 <template>
   <div>
+    <!-- 用户画像核心指标，风格参考总览卡片 -->
+    <a-row
+      :gutter="12"
+      class="kpi-row"
+    >
+      <a-col
+        v-for="card in kpiCards"
+        :key="card.title"
+        :xs="24"
+        :sm="12"
+        :md="8"
+        :xl="6"
+      >
+        <div class="kpi-card">
+          <div class="kpi-title">{{ card.title }}</div>
+          <div
+            class="kpi-value"
+            :style="{ color: card.color }"
+          >{{ card.value }}</div>
+          <div class="kpi-sub">{{ card.sub }}</div>
+        </div>
+      </a-col>
+    </a-row>
+
     <a-card :bordered="false">
       <div
         class="table-operator"
@@ -32,6 +56,10 @@
             <a-tag color="#108ee9">{{ text }}</a-tag>
             <span style="color:#999;margin-left:6px">ID:{{ record.id }}</span>
           </span>
+          <span
+            slot="onlineDuration"
+            slot-scope="text"
+          >{{ formatDuration(text) }}</span>
         </a-table>
       </a-card>
 
@@ -217,6 +245,177 @@
       </a-row>
 
     </div>
+
+    <a-card
+      :bordered="false"
+      style="margin-top:20px"
+    >
+      <a-tabs
+        v-model="statTab"
+        @change="onStatTabChange"
+      >
+        <a-tab-pane
+          key="profile"
+          tab="用户画像"
+        >
+          <div
+            class="table-operator"
+            style="margin-bottom:12px"
+          >
+            <a-input-search
+              v-model="profileQuery.keyword"
+              placeholder="账号/昵称/QQ/设备/IP"
+              style="width:240px;margin-right:8px"
+              enter-button
+              @search="getProfileList"
+            />
+            <a-select
+              v-model="profileQuery.authStatus"
+              style="width:140px;margin-right:8px"
+            >
+              <a-select-option value="">全部授权状态</a-select-option>
+              <a-select-option value="valid">有效授权</a-select-option>
+              <a-select-option value="permanent">永久授权</a-select-option>
+              <a-select-option value="expired">已过期</a-select-option>
+            </a-select>
+            <a-select
+              v-model="profileQuery.softId"
+              style="width:160px;margin-right:8px"
+            >
+              <a-select-option value="">全部软件</a-select-option>
+              <a-select-option
+                v-for="item in softListEx"
+                :key="item.id"
+                :value="item.id"
+              >{{ item.name }}</a-select-option>
+            </a-select>
+            <a-button
+              type="primary"
+              icon="search"
+              @click="getProfileList"
+            >查询</a-button>
+          </div>
+          <a-table
+            :columns="profileColumns"
+            :rowKey="row => row.id"
+            :dataSource="profileData"
+            :pagination="profilePagination"
+            :loading="profileLoading"
+            :scroll="{ x: 1500 }"
+            :bordered="true"
+            size="small"
+            @change="handleProfileTableChange"
+          >
+            <span
+              slot="authStatus"
+              slot-scope="text"
+            >
+              <a-tag :color="authStatusColors[text]">{{ text }}</a-tag>
+            </span>
+            <span
+              slot="time"
+              slot-scope="text"
+            >{{ getFormatDate(text) }}</span>
+            <span
+              slot="onlineDuration"
+              slot-scope="text"
+            >{{ formatDuration(text) }}</span>
+            <span
+              slot="action"
+              slot-scope="text, record"
+            >
+              <a @click="showProfileDetail(record)">详情</a>
+            </span>
+          </a-table>
+        </a-tab-pane>
+        <a-tab-pane
+          key="trend"
+          tab="增长趋势"
+        >
+          <div
+            class="table-operator"
+            style="margin-bottom:12px"
+          >
+            <a-select
+              v-model="trendDays"
+              style="width:120px;margin-right:8px"
+            >
+              <a-select-option :value="7">近7天</a-select-option>
+              <a-select-option :value="14">近14天</a-select-option>
+              <a-select-option :value="30">近30天</a-select-option>
+            </a-select>
+            <a-button
+              type="primary"
+              icon="redo"
+              @click="getTrend"
+            >刷新</a-button>
+          </div>
+          <a-spin :spinning="trendLoading">
+            <div
+              id="userStatTrend"
+              class="chart-box trend-box"
+            ></div>
+          </a-spin>
+        </a-tab-pane>
+      </a-tabs>
+    </a-card>
+
+    <a-drawer
+      title="用户画像详情"
+      :width="720"
+      :visible="profileDetail.visible"
+      :bodyStyle="{ paddingBottom: 80 }"
+      @close="profileDetail.visible = false"
+    >
+      <a-spin :spinning="profileDetail.loading">
+        <div class="detail-grid">
+          <div><span>账号</span><strong>{{ profileDetail.user.user }}</strong></div>
+          <div><span>昵称</span><strong>{{ profileDetail.user.name }}</strong></div>
+          <div><span>软件</span><strong>{{ profileDetail.user.soft_name }}</strong></div>
+          <div><span>QQ</span><strong>{{ profileDetail.user.qq }}</strong></div>
+          <div><span>授权状态</span><strong>{{ profileDetail.user.authStatus }}</strong></div>
+          <div><span>授权到期</span><strong>{{ getFormatDate(profileDetail.user.auth_time) }}</strong></div>
+          <div><span>注册时间</span><strong>{{ getFormatDate(profileDetail.user.reg_time) }}</strong></div>
+          <div><span>最后登录</span><strong>{{ getFormatDate(profileDetail.user.last_time) }}</strong></div>
+          <div><span>点数余额</span><strong>{{ profileDetail.user.point_balance }}</strong></div>
+          <div><span>最后IP</span><strong>{{ profileDetail.user.last_ip }}</strong></div>
+          <div><span>机器码</span><strong>{{ profileDetail.user.device_code }}</strong></div>
+          <div><span>设备</span><strong>{{ profileDetail.user.device_info }}</strong></div>
+        </div>
+
+        <h4 style="margin-top:20px">最近登录会话</h4>
+        <a-table
+          :columns="sessionColumns"
+          :rowKey="row => row.login_time + '-' + row.ip"
+          :dataSource="profileDetail.sessions"
+          :pagination="false"
+          size="small"
+        >
+          <span
+            slot="time"
+            slot-scope="text"
+          >{{ getFormatDate(text) }}</span>
+          <span
+            slot="onlineDuration"
+            slot-scope="text"
+          >{{ formatDuration(text) }}</span>
+        </a-table>
+
+        <h4 style="margin-top:20px">最近点数流水</h4>
+        <a-table
+          :columns="pointColumns"
+          :rowKey="row => row.add_time + '-' + row.point"
+          :dataSource="profileDetail.points"
+          :pagination="false"
+          size="small"
+        >
+          <span
+            slot="time"
+            slot-scope="text"
+          >{{ getFormatDate(text) }}</span>
+        </a-table>
+      </a-spin>
+    </a-drawer>
   </div>
 </template>
 
@@ -240,12 +439,60 @@ const columns2 = [
 
 // 所有软件统计数据概览的列定义
 const softStatisColumns = [
-  { title: '软件名', align: 'center', dataIndex: 'softName', width: 190, scopedSlots: { customRender: 'softName' } },
-  { title: '在线客户端数', align: 'center', dataIndex: 'onlineCount', width: 120 },
-  { title: '总用户数', align: 'center', dataIndex: 'allCount', width: 100 },
-  { title: '1天内新增用户数', align: 'center', dataIndex: 'nearly1', width: 140 },
-  { title: '7天内新增用户数', align: 'center', dataIndex: 'nearly7', width: 140 },
-  { title: '30天内新增用户数', align: 'center', dataIndex: 'nearly30', width: 140 }
+  { title: '软件名', align: 'center', dataIndex: 'softName', width: 150, scopedSlots: { customRender: 'softName' } },
+  { title: '总用户', align: 'center', dataIndex: 'allCount', width: 90 },
+  { title: '今日新增', align: 'center', dataIndex: 'nearly1', width: 90 },
+  { title: '7天新增', align: 'center', dataIndex: 'nearly7', width: 90 },
+  { title: '30天新增', align: 'center', dataIndex: 'nearly30', width: 90 },
+  { title: '24h活跃', align: 'center', dataIndex: 'active24h', width: 90 },
+  { title: '有效授权', align: 'center', dataIndex: 'authValid', width: 90 },
+  { title: '永久授权', align: 'center', dataIndex: 'authPermanent', width: 90 },
+  { title: '已过期', align: 'center', dataIndex: 'authExpired', width: 80 },
+  { title: '当前在线', align: 'center', dataIndex: 'onlineCount', width: 90 },
+  { title: '累计在线', align: 'center', dataIndex: 'onlineSeconds', width: 110, scopedSlots: { customRender: 'onlineDuration' } },
+  { title: '登录次数', align: 'center', dataIndex: 'loginCount', width: 90 },
+  { title: '点数余额', align: 'center', dataIndex: 'pointBalance', width: 90 },
+  { title: '获得点数', align: 'center', dataIndex: 'pointIn', width: 90 }
+]
+
+// 用户画像列定义
+const profileColumns = [
+  { title: '软件', align: 'center', dataIndex: 'soft_name', width: 110 },
+  { title: '账号', align: 'center', dataIndex: 'user', width: 110 },
+  { title: '昵称', align: 'center', dataIndex: 'name', width: 100 },
+  { title: 'QQ', align: 'center', dataIndex: 'qq', width: 100 },
+  { title: '授权状态', align: 'center', dataIndex: 'authStatus', width: 100, scopedSlots: { customRender: 'authStatus' } },
+  { title: '注册日期', align: 'center', dataIndex: 'reg_time', width: 150, scopedSlots: { customRender: 'time' } },
+  { title: '最后登录', align: 'center', dataIndex: 'last_time', width: 150, scopedSlots: { customRender: 'time' } },
+  { title: '登录天数', align: 'center', dataIndex: 'login_days', width: 90 },
+  { title: '登录次数', align: 'center', dataIndex: 'login_count', width: 90 },
+  { title: '累计在线', align: 'center', dataIndex: 'online_seconds', width: 110, scopedSlots: { customRender: 'onlineDuration' } },
+  { title: '获得点数', align: 'center', dataIndex: 'point_in', width: 90 },
+  { title: '点数余额', align: 'center', dataIndex: 'point_balance', width: 90 },
+  { title: '操作', align: 'center', dataIndex: 'id', width: 80, scopedSlots: { customRender: 'action' } }
+]
+
+const authStatusColors = {
+  永久授权: 'purple',
+  有效授权: 'green',
+  已过期: 'red',
+  无授权: 'default'
+}
+
+const sessionColumns = [
+  { title: '登录时间', align: 'center', dataIndex: 'login_time', scopedSlots: { customRender: 'time' } },
+  { title: '离线时间', align: 'center', dataIndex: 'logout_time', scopedSlots: { customRender: 'time' } },
+  { title: '在线时长', align: 'center', dataIndex: 'online_seconds', scopedSlots: { customRender: 'onlineDuration' } },
+  { title: 'IP', align: 'center', dataIndex: 'ip' },
+  { title: '机器码', align: 'center', dataIndex: 'device_code' }
+]
+
+const pointColumns = [
+  { title: '时间', align: 'center', dataIndex: 'add_time', scopedSlots: { customRender: 'time' } },
+  { title: '变动点数', align: 'center', dataIndex: 'point' },
+  { title: '变动后', align: 'center', dataIndex: 'after_point' },
+  { title: '来源', align: 'center', dataIndex: 'from_event_name' },
+  { title: '说明', align: 'center', dataIndex: 'remark' }
 ]
 
 export default {
@@ -333,7 +580,53 @@ export default {
 
       userDatNewData: [],
 
+      // 用户画像
+      overview: {},
+      statTab: 'profile',
+      profileColumns,
+      sessionColumns,
+      pointColumns,
+      authStatusColors,
+      profileData: [],
+      profileLoading: false,
+      profilePagination: {
+        current: 1,
+        pageSize: 10,
+        showTotal: (total, range) => `总数:${total} 当前:${range[0]}-${range[1]}`
+      },
+      profileQuery: {
+        keyword: '',
+        authStatus: '',
+        softId: '',
+        sortField: 'lastTime',
+        sortOrder: 'descend'
+      },
+      profileDetail: {
+        visible: false,
+        loading: false,
+        user: {},
+        sessions: [],
+        points: []
+      },
+      trendDays: 7,
+      trendLoading: false,
+
       settings: {}
+    }
+  },
+  computed: {
+    kpiCards () {
+      const o = this.overview || {}
+      return [
+        { title: '累计用户', value: this.formatNum(o.allCount), sub: `今日新增 ${this.formatNum(o.newToday)}`, color: '#69c0ff' },
+        { title: '24h活跃', value: this.formatNum(o.active24h), sub: `今日登录 ${this.formatNum(o.loginToday)}`, color: '#95de64' },
+        { title: '有效授权', value: this.formatNum(o.authValid), sub: `永久 ${this.formatNum(o.authPermanent)}`, color: '#b37feb' },
+        { title: '已过期授权', value: this.formatNum(o.authExpired), sub: '需续费用户', color: '#ff85c0' },
+        { title: '点数余额', value: this.formatNum(o.pointBalance), sub: `累计获得 ${this.formatNum(o.pointIn)}`, color: '#ffd666' },
+        { title: '累计在线', value: this.formatDuration(o.onlineSeconds), sub: `今日 ${this.formatDuration(o.onlineSecondsToday)}`, color: '#5cdbd3' },
+        { title: '登录会话', value: this.formatNum(o.loginCount), sub: `在线设备 ${this.formatNum(o.openSessions)}`, color: '#ff9c6e' },
+        { title: '软件数量', value: this.formatNum(o.softCount), sub: `7天新增 ${this.formatNum(o.new7d)}`, color: '#ffffff' }
+      ]
     }
   },
   methods: {
@@ -354,9 +647,24 @@ export default {
       this.getBanTypeCount()
       this.getDataList()
       this.getAllSoftStatisData()
+      this.getOverview()
+      this.getProfileList()
     },
     getFormatDate (nS) {
       return this.TimeHelper.getFormatDate(nS)
+    },
+    formatNum (value) {
+      const number = Number(value || 0)
+      return number.toLocaleString('zh-CN')
+    },
+    formatDuration (seconds) {
+      const total = Number(seconds || 0)
+      if (total <= 0) return '0分钟'
+      const hours = Math.floor(total / 3600)
+      const minutes = Math.floor((total % 3600) / 60)
+      if (hours > 0) return `${hours}小时${minutes}分`
+      const remainSeconds = total % 60
+      return minutes > 0 ? `${minutes}分${remainSeconds}秒` : `${remainSeconds}秒`
     },
     handleTableChange (pagination, filters, sorter) {
       this.pagination = { ...pagination }
@@ -655,6 +963,118 @@ export default {
           this.$message.error(resJson.msg)
         }
       })
+    },
+    getOverview () {
+      this.$http.post('/myauth/web/getUserStatOverview', {}).then(resJson => {
+        if (resJson.success) {
+          this.overview = resJson.result || {}
+        } else {
+          this.$message.error(resJson.msg)
+        }
+      })
+    },
+    getProfileList () {
+      this.profileLoading = true
+      this.$http.post('/myauth/web/getUserProfileList', {
+        pageIndex: this.profilePagination.current,
+        pageSize: this.profilePagination.pageSize,
+        keyword: this.profileQuery.keyword,
+        authStatus: this.profileQuery.authStatus,
+        softId: this.profileQuery.softId || null,
+        sortField: this.profileQuery.sortField,
+        sortOrder: this.profileQuery.sortOrder
+      }).then(resJson => {
+        this.profileLoading = false
+        if (resJson.success) {
+          this.profileData = resJson.result.list || []
+          this.profilePagination = { ...this.profilePagination, total: resJson.result.total || 0 }
+        } else {
+          this.$message.error(resJson.msg)
+        }
+      }).catch(() => {
+        this.profileLoading = false
+      })
+    },
+    handleProfileTableChange (pagination, filters, sorter) {
+      this.profilePagination = { ...pagination }
+      const sortMap = {
+        reg_time: 'regTime',
+        last_time: 'lastTime',
+        point_in: 'pointIn',
+        point_balance: 'point',
+        online_seconds: 'onlineSeconds',
+        login_count: 'loginCount',
+        login_days: 'loginDays',
+        user: 'userName'
+      }
+      this.profileQuery.sortField = sorter && sorter.field ? (sortMap[sorter.field] || 'lastTime') : 'lastTime'
+      this.profileQuery.sortOrder = sorter && sorter.order === 'ascend' ? 'asc' : 'desc'
+      this.getProfileList()
+    },
+    showProfileDetail (record) {
+      this.profileDetail.visible = true
+      this.profileDetail.loading = true
+      this.profileDetail.user = record
+      this.profileDetail.sessions = []
+      this.profileDetail.points = []
+      this.$http.post('/myauth/web/getUserProfileDetail', { userId: record.id }).then(resJson => {
+        this.profileDetail.loading = false
+        if (resJson.success) {
+          this.profileDetail.user = resJson.result.user || {}
+          this.profileDetail.sessions = resJson.result.sessions || []
+          this.profileDetail.points = resJson.result.points || []
+        } else {
+          this.$message.error(resJson.msg)
+        }
+      }).catch(() => {
+        this.profileDetail.loading = false
+      })
+    },
+    onStatTabChange (key) {
+      if (key === 'trend') {
+        this.getTrend()
+      }
+    },
+    getTrend () {
+      this.trendLoading = true
+      this.$http.post('/myauth/web/getUserStatTrend', {
+        days: this.trendDays,
+        softId: this.profileQuery.softId || null
+      }).then(resJson => {
+        this.trendLoading = false
+        if (!resJson.success) {
+          this.$message.error(resJson.msg)
+          return
+        }
+        const list = (resJson.result && resJson.result.list) || []
+        this.$nextTick(() => {
+          const myChart = this.getChart('userStatTrend')
+          myChart.setOption({
+            title: { text: '用户增长 / 活跃 / 点数趋势', left: 'center' },
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['新增用户', '登录次数', '获得点数', '在线小时'], top: 30 },
+            grid: { top: 80, left: 50, right: 50, bottom: 40 },
+            xAxis: { type: 'category', data: list.map(item => item.date) },
+            yAxis: [
+              { type: 'value', name: '数量' },
+              { type: 'value', name: '在线小时' }
+            ],
+            series: [
+              { name: '新增用户', type: 'line', smooth: true, data: list.map(item => item.newUsers) },
+              { name: '登录次数', type: 'line', smooth: true, data: list.map(item => item.loginCount) },
+              { name: '获得点数', type: 'line', smooth: true, data: list.map(item => item.pointIn) },
+              {
+                name: '在线小时',
+                type: 'bar',
+                yAxisIndex: 1,
+                data: list.map(item => Math.round((item.onlineSeconds || 0) / 36) / 100)
+              }
+            ]
+          }, true)
+        })
+      }).catch(() => {
+        this.trendLoading = false
+      })
     }
   }
 }
@@ -666,9 +1086,63 @@ export default {
   height: 600px;
 }
 
+.trend-box {
+  height: 420px;
+}
+
+.kpi-row {
+  margin-bottom: 4px;
+}
+
+.kpi-card {
+  background: #14161c;
+  border: 1px solid #232733;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+
+  .kpi-title {
+    color: #8c8c8c;
+    font-size: 12px;
+  }
+
+  .kpi-value {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 36px;
+    margin-top: 4px;
+  }
+
+  .kpi-sub {
+    color: #6b7280;
+    font-size: 12px;
+  }
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #f0f0f0;
+    padding-bottom: 6px;
+  }
+
+  span {
+    color: #8c8c8c;
+  }
+}
+
 @media (max-width: 768px) {
   .chart-box {
     height: 360px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

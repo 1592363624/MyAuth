@@ -12,6 +12,7 @@ import cn.daenx.myauth.main.enums.CardEnums;
 import cn.daenx.myauth.main.enums.MsgEnums;
 import cn.daenx.myauth.main.enums.SoftEnums;
 import cn.daenx.myauth.main.service.IUserService;
+import cn.daenx.myauth.main.service.UserStatService;
 import cn.daenx.myauth.util.TemplateParseUtil;
 import cn.hutool.json.JSONUtil;
 import com.alibaba.fastjson.JSONObject;
@@ -62,6 +63,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private MailSendMapper mailSendMapper;
     @Resource
     private RoleMapper roleMapper;
+    @Resource
+    private UserStatService userStatService;
     @Value("${genKey}")
     private String genKey;
 
@@ -431,6 +434,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                     jsonObject.put("authTime", userA.getAuthTime());
                     jsonObject.put("token", userA.getToken());
                     jsonObject.put("fromAdminId", userA.getFromAdminId());
+                    userStatService.recordLogin(softC, userA, token);
                     return Result.ok("登录成功", jsonObject);
                 }
             } else {
@@ -492,6 +496,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                     jsonObject.put("authTime", userA.getAuthTime());
                     jsonObject.put("token", userA.getToken());
                     jsonObject.put("fromAdminId", userA.getFromAdminId());
+                    userStatService.recordLogin(softC, userA, token);
                     return Result.ok("登录成功", jsonObject);
                 }
             }
@@ -559,6 +564,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                         jsonObject.put("authTime", userA.getAuthTime());
                         jsonObject.put("token", userA.getToken());
                         jsonObject.put("fromAdminId", userA.getFromAdminId());
+                        userStatService.recordLogin(softC, userA, token);
                         return Result.ok("登录成功", jsonObject);
                     }
                 } else {
@@ -632,6 +638,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                         jsonObject.put("authTime", userA.getAuthTime());
                         jsonObject.put("token", userA.getToken());
                         jsonObject.put("fromAdminId", userA.getFromAdminId());
+                        userStatService.recordLogin(softC, userA, token);
                         return Result.ok("登录成功", jsonObject);
                     }
                 } else {
@@ -711,6 +718,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         jsonObject.put("regTime", userA.getRegTime());
         jsonObject.put("remark", userA.getRemark());
         jsonObject.put("authTime", userA.getAuthTime());
+        userStatService.recordHeart(softC, userA, token);
         return Result.ok("心跳成功", jsonObject);
     }
 
@@ -728,6 +736,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (CheckUtils.isObjectEmpty(userA)){
             return Result.error("离线失败，未找到此设备在线");
         }
+        userStatService.recordOffline(softC, userA, token);
         redisUtil.del("user:" + softC.getId() + ":" + user.getUser() + ":" + token);
         JSONObject jsonObject = new JSONObject(true);
         return Result.ok("离线成功", jsonObject);
@@ -1392,6 +1401,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (num <= 0) {
             return Result.error("修改失败");
         }
+        // 点数调整写入流水，供用户画像统计累计获得/消耗点数
+        try {
+            int oldPoint = oldUser.getPoint() == null ? 0 : oldUser.getPoint();
+            int newPoint = user.getPoint() == null ? oldPoint : user.getPoint();
+            if (newPoint != oldPoint) {
+                Plog plog = new Plog();
+                plog.setPoint(newPoint - oldPoint);
+                plog.setAfterPoint(newPoint);
+                plog.setFromUser(user.getUser());
+                plog.setAddTime(Integer.valueOf(MyUtils.getTimeStamp()));
+                plog.setFromSoftId(user.getFromSoftId() == null ? oldUser.getFromSoftId() : user.getFromSoftId());
+                plog.setFromVerId(user.getFromVerId() == null ? oldUser.getFromVerId() : user.getFromVerId());
+                plog.setRemark("管理员调整点数");
+                plogMapper.insert(plog);
+            }
+        } catch (Exception e) {
+            log.warn("记录管理员点数调整流水失败: {}", e.getMessage());
+        }
 
         LambdaQueryWrapper<MailSend> mailSendLambdaQueryWrapper = new LambdaQueryWrapper<>();
         mailSendLambdaQueryWrapper.eq(MailSend::getSendType, "updUser");
@@ -1462,6 +1489,23 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         int num = userMapper.insert(user);
         if (num <= 0) {
             return Result.error("添加失败");
+        }
+        // 新建用户时的初始点数作为充值流水记录
+        try {
+            int point = user.getPoint() == null ? 0 : user.getPoint();
+            if (point != 0) {
+                Plog plog = new Plog();
+                plog.setPoint(point);
+                plog.setAfterPoint(point);
+                plog.setFromUser(user.getUser());
+                plog.setAddTime(Integer.valueOf(MyUtils.getTimeStamp()));
+                plog.setFromSoftId(user.getFromSoftId());
+                plog.setFromVerId(user.getFromVerId());
+                plog.setRemark("管理员添加用户初始点数");
+                plogMapper.insert(plog);
+            }
+        } catch (Exception e) {
+            log.warn("记录初始点数流水失败: {}", e.getMessage());
         }
 
         LambdaQueryWrapper<MailSend> mailSendLambdaQueryWrapper = new LambdaQueryWrapper<>();

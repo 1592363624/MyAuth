@@ -3,6 +3,7 @@ package cn.daenx.myauth.main.controller.web;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import cn.daenx.myauth.main.service.StatisService;
+import cn.daenx.myauth.main.service.UserStatService;
 import cn.daenx.myauth.util.CheckUtils;
 import cn.daenx.myauth.base.annotation.AdminLogin;
 import cn.daenx.myauth.base.annotation.NoEncryptNoSign;
@@ -31,6 +32,8 @@ import jakarta.servlet.http.HttpServletRequest;
 public class StatisController {
     @Resource
     private StatisService statisService;
+    @Resource
+    private UserStatService userStatService;
 
     /**
      * 获取软件数据
@@ -171,5 +174,57 @@ public class StatisController {
     public Result getBanTypeCount(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
         return statisService.getBanTypeCount();
+    }
+
+    /**
+     * 用户画像总览 KPI
+     */
+    @NoEncryptNoSign
+    @AdminLogin(is_super_role = false)
+    @PostMapping("/getUserStatOverview")
+    public Result getUserStatOverview(HttpServletRequest request) {
+        return userStatService.getOverview();
+    }
+
+    /**
+     * 用户画像分页列表
+     */
+    @NoEncryptNoSign
+    @AdminLogin(is_super_role = false)
+    @PostMapping("/getUserProfileList")
+    public Result getUserProfileList(HttpServletRequest request) {
+        JSONObject jsonObject = (JSONObject) request.getAttribute("json");
+        if (jsonObject == null) {
+            jsonObject = new JSONObject(true);
+        }
+        return userStatService.getUserProfileList(jsonObject);
+    }
+
+    /**
+     * 单用户画像详情
+     */
+    @NoEncryptNoSign
+    @AdminLogin(is_super_role = false)
+    @PostMapping("/getUserProfileDetail")
+    public Result getUserProfileDetail(HttpServletRequest request) {
+        JSONObject jsonObject = (JSONObject) request.getAttribute("json");
+        if (jsonObject == null || jsonObject.getInteger("userId") == null) {
+            return Result.error("参数错误");
+        }
+        return userStatService.getUserProfileDetail(jsonObject.getInteger("userId"));
+    }
+
+    /**
+     * 用户画像趋势数据
+     */
+    @NoEncryptNoSign
+    @AdminLogin(is_super_role = false)
+    @PostMapping("/getUserStatTrend")
+    public Result getUserStatTrend(HttpServletRequest request) {
+        JSONObject jsonObject = (JSONObject) request.getAttribute("json");
+        if (jsonObject == null) {
+            jsonObject = new JSONObject(true);
+        }
+        return userStatService.getTrend(jsonObject);
     }
 }
