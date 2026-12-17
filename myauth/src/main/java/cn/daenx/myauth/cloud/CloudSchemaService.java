@@ -239,9 +239,9 @@ public class CloudSchemaService {
     private void seedMenus() {
         try {
             jdbcTemplate.update("INSERT IGNORE INTO ma_menu (id, parent_id, level, sort, type, path, title, icon, description) " +
-                            "VALUES (?, '43767678-01c5-4b54-bfac-e108b6ceb32a', 2, 11, 2, " +
+                            "VALUES (?, ?, 3, 1, 2, " +
                             "'/SystemManage/CloudAudit/List', '配置云审核', 'audit', '审核配置云上传文件与下载申请')",
-                    CloudEnums.AUDIT_MENU_ID);
+                    CloudEnums.AUDIT_MENU_ID, CloudEnums.AUDIT_MENU_PARENT_ID);
 
             String menuIds = jdbcTemplate.queryForObject(
                     "SELECT meun_ids FROM ma_role WHERE id = 1", String.class);

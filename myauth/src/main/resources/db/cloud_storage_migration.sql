@@ -137,21 +137,37 @@ ALTER TABLE ma_config ADD COLUMN cloud_session_ttl INT NOT NULL DEFAULT 7200 COM
 ALTER TABLE ma_config ADD COLUMN cloud_ticket_ttl INT NOT NULL DEFAULT 600 COMMENT '配置云下载票据有效期(秒)';
 
 -- ---------------------------------------------------------------------------
--- 管理端菜单：配置云审核（幂等写入；如已存在同名菜单可跳过）
+-- 管理端菜单：配置云审核（幂等写入；挂在侧边栏 IA 的「日志与审计 → 内容审核」下）
 -- ---------------------------------------------------------------------------
 INSERT IGNORE INTO ma_menu (id, parent_id, level, sort, type, path, title, icon, description)
 VALUES ('a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11',
-        '43767678-01c5-4b54-bfac-e108b6ceb32a', 2, 11, 2,
+        'e5f6a7b8-c9d0-4e12-8f34-000000000103', 3, 1, 2,
         '/SystemManage/CloudAudit/List', '配置云审核', 'audit', '审核配置云上传文件与下载申请');
 
--- 超级管理员角色授权：若 meun_ids 中尚无该 menu id，则追加（按需手动执行）
--- UPDATE ma_role SET meun_ids = CONCAT(SUBSTRING(meun_ids, 1, LENGTH(meun_ids) - 1),
---   ',"a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11"]') WHERE id = 1
---   AND meun_ids NOT LIKE '%a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11%';
+-- 超级管理员角色授权：若 meun_ids 中尚无以下 id，则逐个追加（按需手动执行）
+-- 侧边栏 IA 的完整迁移（含所有角色与菜单重挂载）请执行 doc/migration_sidebar_ia_2026-12-16.sql
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'e5f6a7b8-c9d0-4e12-8f34-000000000101')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"e5f6a7b8-c9d0-4e12-8f34-000000000101"');
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'e5f6a7b8-c9d0-4e12-8f34-000000000102')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"e5f6a7b8-c9d0-4e12-8f34-000000000102"');
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'e5f6a7b8-c9d0-4e12-8f34-000000000103')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"e5f6a7b8-c9d0-4e12-8f34-000000000103"');
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'e5f6a7b8-c9d0-4e12-8f34-000000000104')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"e5f6a7b8-c9d0-4e12-8f34-000000000104"');
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'e5f6a7b8-c9d0-4e12-8f34-000000000105')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"e5f6a7b8-c9d0-4e12-8f34-000000000105"');
+-- UPDATE ma_role SET meun_ids = JSON_ARRAY_APPEND(IFNULL(meun_ids, '[]'), '$', 'a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11')
+--   WHERE id = 1 AND JSON_VALID(IFNULL(meun_ids, '[]'))
+--   AND NOT JSON_CONTAINS(IFNULL(meun_ids, '[]'), '"a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11"');
 
 -- ---------------------------------------------------------------------------
 -- 部署说明
--- 1. 所有配置在后台「系统管理 → 系统设置 → 配置云」修改，保存即生效，无需改 GitHub Secret。
+-- 1. 所有配置在后台「系统设置 → 基础配置 → 系统参数 → 配置云」修改，保存即生效，无需改 GitHub Secret。
 -- 2. 文件默认落在 Java 进程工作目录 ./cloudfiles；线上建议填 jar 外部绝对路径，避免部署覆盖。
 -- 3. Nginx 需允许上传与流式下载：
 --      client_max_body_size 1024m;

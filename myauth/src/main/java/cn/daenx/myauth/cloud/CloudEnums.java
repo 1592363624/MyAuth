@@ -39,6 +39,8 @@ public final class CloudEnums {
 
     /** 管理端审核页菜单 ID（固定 UUID，迁移脚本幂等写入） */
     public static final String AUDIT_MENU_ID = "a7f3c2d1-9e64-4b8a-9f21-6d0e5c8b4a11";
+    /** 侧边栏 IA 重构后「日志与审计 → 内容审核」分组 ID（固定 UUID） */
+    public static final String AUDIT_MENU_PARENT_ID = "e5f6a7b8-c9d0-4e12-8f34-000000000103";
     /** 用户配置中心菜单 ID（如后续需要挂到后台导航可复用） */
     public static final String CENTER_MENU_ID = "b8e4d3c2-0f75-4c9b-8032-7e1f6d9c5b22";
 
