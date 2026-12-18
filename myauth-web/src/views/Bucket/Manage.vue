@@ -253,6 +253,7 @@
 
 <script>
 import RegistUser from '@/views/Home/RegistUser'
+import { createIsolatedRequest } from '@/utils/helper/IsolatedRequestHelper'
 
 const memberColumns = [
   { title: '账号', dataIndex: 'account', scopedSlots: { customRender: 'account' } },
@@ -341,8 +342,7 @@ export default {
       return { token: this.token }
     },
     request (method, url, options) {
-      const config = Object.assign({ headers: this.headers() }, options || {})
-      return this.$http[method]('/myauth' + url, config)
+      return createIsolatedRequest(this.$http, '/myauth', () => this.headers())(method, url, options)
     },
     loadSoftList () {
       this.$http.get('/myauth/web/getSoftListSimple').then(res => {
@@ -621,7 +621,8 @@ export default {
       return permission >= 3 ? '可管理' : permission >= 2 ? '可编辑' : '只读'
     },
     handleError (res, fallback) {
-      if (res && (res.code === 401 || res.code === 510 || res.code === 403)) {
+      // 仅登录态失效时退出配置桶会话；403 多为权限不足等业务提示，不强制退出
+      if (res && (res.code === 401 || res.code === 510)) {
         this.logout()
       }
       this.$message.error((res && res.msg) || fallback)

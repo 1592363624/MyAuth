@@ -187,6 +187,8 @@
 </template>
 
 <script>
+import { createIsolatedRequest } from '@/utils/helper/IsolatedRequestHelper'
+
 export default {
   name: 'ConfigCenter',
   data () {
@@ -272,8 +274,7 @@ export default {
       return { token: this.token, skey: this.skey }
     },
     request (method, url, options) {
-      const config = Object.assign({ headers: this.headers() }, options || {})
-      return this.$http[method]('/myauth' + url, config)
+      return createIsolatedRequest(this.$http, '/myauth', () => this.headers())(method, url, options)
     },
     doLogin () {
       if (!this.loginForm.skey || !this.loginForm.user) {

@@ -5,6 +5,9 @@ import ProcessHelper from '@/utils/helper/ProcessHelper'
 
 const serverConfig = JSON.parse(localStorage.getItem('serverConfig'))
 
+// 独立登录体系模块（配置云 / 配置桶）：使用各自的 token 与错误处理，不走后台管理员会话跳转
+const isIsolatedAuthUrl = url => !!url && (url.indexOf('/myauth/cloud/') >= 0 || url.indexOf('/myauth/bucket/') >= 0)
+
 const rootUrl = () => {
   if (serverConfig) {
     if (ProcessHelper.isProduction() || ProcessHelper.isPreview()) {
@@ -29,9 +32,9 @@ Axios.interceptors.request.use(config => {
   //     Object.keys(config.data).forEach(key => formData.append(key, config.data[key]))
   //     config.data = formData
   // }
-  // 只跳过用户配置云 /myauth/cloud/**；管理端 /myauth/web/cloud/** 仍需管理员 token
-  const isCloud = config.url && config.url.indexOf('/myauth/cloud/') >= 0
-  if (TokenCache.getToken() && !isCloud) {
+  // 配置云 /myauth/cloud/** 与配置桶 /myauth/bucket/** 使用自己的 token，不能被后台管理员 token 覆盖；
+  // 管理端 /myauth/web/cloud/**、/myauth/web/bucket/** 仍需管理员 token
+  if (TokenCache.getToken() && !isIsolatedAuthUrl(config.url)) {
     config.headers.token = TokenCache.getToken()
   }
   return config
@@ -43,9 +46,8 @@ Axios.interceptors.request.use(config => {
 Axios.interceptors.response.use(res => {
   // console.info("返回正常:", res)
   // console.info("serverConfig:", serverConfig)
-  // 配置云是独立登录体系：401/403 由页面提示处理，不触发后台管理员会话跳转
-  const isCloud = res.config && res.config.url && res.config.url.indexOf('/myauth/cloud/') >= 0
-  if (res.data && !isCloud) {
+  // 配置云 / 配置桶是独立登录体系：401/403 等业务码由各自页面提示处理，不触发后台管理员会话跳转
+  if (res.data && !isIsolatedAuthUrl(res.config && res.config.url)) {
     // 自定义错误处理
     if (res.data.code == 401 || res.data.code == 402 || res.data.code == 403 || res.data.code == 405) {
       // 401未传递token参数
@@ -61,8 +63,20 @@ Axios.interceptors.response.use(res => {
   }
   return res.data
 }, error => {
+  const requestUrl = (error && error.config && error.config.url) ||
+    (error && error.response && error.response.config && error.response.config.url)
+  const isolated = isIsolatedAuthUrl(requestUrl)
   if (error && error.response) {
     console.info('请求返回错误', error)
+    if (isolated) {
+      // 独立登录体系：保留后端业务提示，交由页面自行决定是否退出登录，绝不跳转后台管理员登录页
+      const body = error.response.data
+      return Promise.resolve({
+        success: false,
+        code: (body && body.code) || error.response.status,
+        msg: (body && body.msg) || error.message || '请求失败'
+      })
+    }
     switch (error.response.status) {
       case 400:
         error.message = '请求错误'
@@ -113,6 +127,10 @@ Axios.interceptors.response.use(res => {
 
       default:
     }
+  }
+
+  if (isolated) {
+    return Promise.resolve({ success: false, code: 0, msg: (error && error.message) || '网络异常，请稍后重试' })
   }
 
   return Promise.resolve({ Success: false, Msg: error.message })
