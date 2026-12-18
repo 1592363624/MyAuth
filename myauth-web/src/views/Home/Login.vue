@@ -61,18 +61,111 @@
               </a-tooltip>
             </a-form-item>
           </a-tab-pane>
-          <!-- <a-tab-pane
+          <a-tab-pane
             key="tab2"
-            tab="扫码登录"
+            tab="用户账号登录"
           >
-            <a-form-item>
-              暂未开放，敬请期待
+            <a-radio-group v-model="userAccountType" buttonStyle="solid" style="margin-bottom:18px">
+              <a-radio-button value="site">网站账号</a-radio-button>
+              <a-radio-button value="soft">软件账号</a-radio-button>
+            </a-radio-group>
+            <a-form-item v-if="userAccountType === 'site'">
+              <a-input
+                size="large"
+                placeholder="请输入网站账号"
+                v-model="userForm.username"
+              >
+                <a-icon slot="prefix" type="user" :style="{ color: 'rgba(0,0,0,.25)' }" />
+              </a-input>
             </a-form-item>
-
-          </a-tab-pane> -->
+            <a-form-item v-if="userAccountType === 'soft'">
+              <a-select
+                size="large"
+                v-model="userForm.skey"
+                allowClear
+                showSearch
+                :filterOption="filterSoftOption"
+                placeholder="请选择软件"
+              >
+                <a-select-option
+                  v-for="item in softList"
+                  :key="item.skey"
+                  :value="item.skey"
+                >{{ item.name }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item v-if="userAccountType === 'soft'">
+              <a-input
+                size="large"
+                type="text"
+                placeholder="请输入软件账号"
+                v-model="userForm.user"
+              >
+                <a-icon
+                  slot="prefix"
+                  type="user"
+                  :style="{ color: 'rgba(0,0,0,.25)' }"
+                />
+              </a-input>
+            </a-form-item>
+            <a-form-item v-if="userAccountType === 'site'">
+              <a-input-password
+                size="large"
+                placeholder="请输入密码"
+                v-model="userForm.pass"
+              >
+                <a-icon slot="prefix" type="lock" :style="{ color: 'rgba(0,0,0,.25)' }" />
+              </a-input-password>
+            </a-form-item>
+            <a-form-item v-if="userAccountType === 'soft'">
+              <a-input
+                size="large"
+                placeholder="密码（或下方填卡密）"
+                v-model="userForm.pass"
+              >
+                <a-icon
+                  slot="prefix"
+                  type="lock"
+                  :style="{ color: 'rgba(0,0,0,.25)' }"
+                />
+              </a-input>
+            </a-form-item>
+            <a-form-item v-if="userAccountType === 'soft'">
+              <a-input
+                size="large"
+                type="text"
+                placeholder="卡密（与密码二选一）"
+                v-model="userForm.ckey"
+              >
+                <a-icon
+                  slot="prefix"
+                  type="key"
+                  :style="{ color: 'rgba(0,0,0,.25)' }"
+                />
+              </a-input>
+            </a-form-item>
+            <a-form-item style="margin-top:8px">
+              <a-button
+                size="large"
+                type="primary"
+                class="login-button"
+                :loading="userLoading"
+                @click="handleUserLogin"
+              >登录并管理配置桶</a-button>
+              <a-button
+                size="large"
+                class="login-button"
+                @click="userAccountType === 'site' ? (siteRegVisible = true) : hanldleRegist()"
+              >注册账号</a-button>
+            </a-form-item>
+            <p class="user-login-tip">用户账号登录后只进入自己的配置桶，不会进入后台管理；网站账号无需关联软件。</p>
+          </a-tab-pane>
         </a-tabs>
 
-        <a-form-item style="margin-top:24px">
+        <a-form-item
+          v-if="customActiveKey === 'tab1'"
+          style="margin-top:24px"
+        >
           <a-button
             size="large"
             type="primary"
@@ -138,6 +231,20 @@
       <storage-search ref="storageSearch"></storage-search>
       <self-pass-card ref="selfPassCard"></self-pass-card>
       <self-Unbind ref="selfUnbind"></self-Unbind>
+
+      <a-modal
+        title="注册网站账号"
+        :visible="siteRegVisible"
+        :confirmLoading="siteRegLoading"
+        @ok="doSiteRegister"
+        @cancel="siteRegVisible = false"
+      >
+        <a-form-model :model="siteReg" :label-col="{span:5}" :wrapper-col="{span:17}">
+          <a-form-model-item label="账号"><a-input v-model="siteReg.username" placeholder="3-64 位字母数字" /></a-form-model-item>
+          <a-form-model-item label="密码"><a-input-password v-model="siteReg.pass" placeholder="至少 6 位" /></a-form-model-item>
+          <a-form-model-item label="昵称"><a-input v-model="siteReg.nickname" placeholder="选填" /></a-form-model-item>
+        </a-form-model>
+      </a-modal>
     </a-spin>
   </div>
 </template>
@@ -162,21 +269,40 @@ export default {
   data () {
     return {
       loading: false,
+      userLoading: false,
       customActiveKey: 'tab1',
+      userAccountType: 'site',
+      userForm: { username: '', skey: '', user: '', pass: '', ckey: '' },
+      siteRegVisible: false,
+      siteRegLoading: false,
+      siteReg: { username: '', pass: '', nickname: '' },
+      softList: [],
       form: this.$form.createForm(this)
     }
   },
   mounted () {
+    this.loadSoftList()
     const userName = localStorage.getItem('user')
     const password = localStorage.getItem('pass')
     if (userName && password) {
-      this.form.setFieldsValue({ userName, password, savePwd: true })
+      this.form.setFieldsValue({ user: userName, pass: password, savePwd: true })
+    }
+    if (this.$route.query.skey) {
+      this.userForm.skey = this.$route.query.skey
     }
   },
   methods: {
     handleTabClick (key) {
       this.customActiveKey = key
       // this.form.resetFields()
+    },
+    loadSoftList () {
+      this.$http.get('/myauth/web/getSoftListSimple').then(res => {
+        if (res && res.success) this.softList = res.result || []
+      })
+    },
+    filterSoftOption (input, option) {
+      return option.componentOptions.children[0].text.toLowerCase().indexOf(input.toLowerCase()) >= 0
     },
     hanldleChangeUser () {
       this.$refs.editForm.openForm()
@@ -198,6 +324,11 @@ export default {
     },
     handleSubmit (e) {
       e.preventDefault()
+      // 用户账号登录使用独立字段，避免使用管理员表单的校验规则
+      if (this.customActiveKey === 'tab2') {
+        this.handleUserLogin()
+        return
+      }
 
       this.form.validateFields((errors, values) => {
         // 校验成功
@@ -225,12 +356,73 @@ export default {
           })
         }
       })
+    },
+    handleUserLogin () {
+      const form = this.userForm
+      let url = '/bucket/login/site'
+      let body = { username: form.username, pass: form.pass }
+      if (this.userAccountType === 'soft') {
+        if (!form.skey || !form.user) {
+          this.$message.warning('请选择软件并填写账号')
+          return
+        }
+        if (!form.pass && !form.ckey) {
+          this.$message.warning('密码和卡密至少填写一项')
+          return
+        }
+        url = '/bucket/login/soft'
+        body = { skey: form.skey, user: form.user, pass: form.pass, ckey: form.ckey }
+      } else if (!form.username || !form.pass) {
+        this.$message.warning('请填写账号和密码')
+        return
+      }
+      this.userLoading = true
+      this.$http.post('/myauth' + url, body).then(res => {
+        this.userLoading = false
+        if (res && res.success) {
+          const result = res.result || {}
+          sessionStorage.setItem('bucketSession', JSON.stringify({
+            token: result.token,
+            accountType: result.accountType,
+            user: result.user,
+            expireTime: result.expireTime
+          }))
+          this.$message.success('登录成功，已为你打开配置桶')
+          this.$router.push({ path: '/Bucket/manage' })
+        } else {
+          this.$message.error((res && res.msg) || '登录失败')
+        }
+      }).catch(() => { this.userLoading = false })
+    },
+    doSiteRegister () {
+      if (!this.siteReg.username || !this.siteReg.pass) {
+        this.$message.warning('请填写账号和密码')
+        return
+      }
+      this.siteRegLoading = true
+      this.$http.post('/myauth/bucket/register', this.siteReg).then(res => {
+        this.siteRegLoading = false
+        if (res && res.success) {
+          this.siteRegVisible = false
+          this.$message.success('注册成功，请登录')
+          this.userForm.username = this.siteReg.username
+        } else {
+          this.$message.error((res && res.msg) || '注册失败')
+        }
+      }).catch(() => { this.siteRegLoading = false })
     }
   }
 }
 </script>
 
 <style lang="less" scoped>
+.user-login-tip {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: -8px;
+}
+
 .user-layout-login {
   label {
     font-size: 14px;

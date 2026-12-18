@@ -121,4 +121,19 @@ public class Config extends Model {
      * 临时下载票据有效期（秒）
      */
     private Integer cloudTicketTtl;
+
+    /**
+     * 配置桶总开关：0=关闭，1=开启
+     */
+    private Integer bucketEnabled;
+
+    /**
+     * 配置桶登录会话有效期（秒）
+     */
+    private Integer bucketSessionTtl;
+
+    /**
+     * 配置桶每小时请求次数上限
+     */
+    private Integer bucketRateLimitHour;
 }

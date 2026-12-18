@@ -278,6 +278,38 @@
           style="width: 100%"
         />
       </a-form-model-item>
+      <a-divider orientation="left">配置桶（管理员建桶并分配）设置</a-divider>
+      <a-form-model-item
+        label="功能总开关"
+        prop="bucketEnabled"
+      >
+        <a-select v-model="entity.bucketEnabled" :disabled="settingFlag" style="width: 100%">
+          <a-select-option :value="1">开启</a-select-option>
+          <a-select-option :value="0">关闭</a-select-option>
+        </a-select>
+      </a-form-model-item>
+      <a-form-model-item
+        label="会话有效期(秒)"
+        prop="bucketSessionTtl"
+      >
+        <a-input-number
+          v-model="entity.bucketSessionTtl"
+          :min="60"
+          :disabled="settingFlag"
+          style="width: 100%"
+        />
+      </a-form-model-item>
+      <a-form-model-item
+        label="每小时请求上限"
+        prop="bucketRateLimitHour"
+      >
+        <a-input-number
+          v-model="entity.bucketRateLimitHour"
+          :min="10"
+          :disabled="settingFlag"
+          style="width: 100%"
+        />
+      </a-form-model-item>
     </a-form-model>
     <a-button
       @click="settingFlagChange"
@@ -336,6 +368,9 @@ export default {
           if (entity.cloudRateLimitHour == null) entity.cloudRateLimitHour = 300
           if (entity.cloudSessionTtl == null) entity.cloudSessionTtl = 7200
           if (entity.cloudTicketTtl == null) entity.cloudTicketTtl = 600
+          if (entity.bucketEnabled == null) entity.bucketEnabled = 1
+          if (entity.bucketSessionTtl == null) entity.bucketSessionTtl = 7200
+          if (entity.bucketRateLimitHour == null) entity.bucketRateLimitHour = 300
           this.entity = entity
         } else {
           this.$message.error(resJson.msg)

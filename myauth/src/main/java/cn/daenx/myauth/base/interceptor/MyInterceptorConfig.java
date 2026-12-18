@@ -34,6 +34,11 @@ public class MyInterceptorConfig implements WebMvcConfigurer {
         return new cn.daenx.myauth.cloud.CloudAuthInterceptor();
     }
 
+    @Bean
+    public cn.daenx.myauth.configbucket.BucketAuthInterceptor bucketAuthInterceptor() {
+        return new cn.daenx.myauth.configbucket.BucketAuthInterceptor();
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 第1个：请求解析 + 管理员鉴权
@@ -55,5 +60,9 @@ public class MyInterceptorConfig implements WebMvcConfigurer {
         registry.addInterceptor(cloudAuthInterceptor())
                 .addPathPatterns("/cloud/**")
                 .order(4);
+        // 第5个：配置桶鉴权（独立路径，公开接口用 @BucketPublic 跳过）
+        registry.addInterceptor(bucketAuthInterceptor())
+                .addPathPatterns("/bucket/**")
+                .order(5);
     }
 }

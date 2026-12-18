@@ -9,7 +9,8 @@ import defaultSettings from '@/config/defaultSettings'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
-const whiteList = ['Login', 'UpdateLog', 'Download', 'ConfigCenter'] // no redirect whitelist
+// no redirect whitelist（配置桶页由用户自己的 token 鉴权，不依赖管理员 token）
+const whiteList = ['Login', 'UpdateLog', 'Download', 'ConfigCenter', 'BucketManage']
 
 router.beforeEach((to, from, next) => {
   NProgress.start() // start progress bar

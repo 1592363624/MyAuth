@@ -360,4 +360,76 @@ proxy_buffering off;
 
 ---
 
+## 十一、配置桶（管理员建桶 → 分配账号 → 软件读取）
+
+把配置托管抽象成「桶」：管理员创建一个文本/JSON 配置桶，分配给一个或多个注册账号（网站账号或软件账号），被分配者按权限查看/编辑内容，软件通过可撤销的公开 Key 读取。桶本身不绑定软件。
+
+### 1. 账号与页面
+
+- 两类账号都支持：
+  - **网站账号**：`ma_site_user`，用户名 + 密码注册登录，与 skey/软件无关；主登录页「用户账号登录 → 网站账号」或配置桶页均可注册。
+  - **软件账号**：`skey + 账号 + 密码/卡密`（下拉选择软件，不用手填 skey），复用既有 `ma_user`；网站账号可主动绑定软件账号，便于管理员按软件账号分配。
+- 用户页面：`{站点根}/#/Bucket/manage`（支持 `?skey=xxx` 预选软件）；主登录页「用户账号登录」Tab 登录后直接跳转。
+- 管理页面：「应用与用户 → 配置桶管理」：建桶、分配成员、创建 Key、查看日志。
+
+### 2. 权限模型
+
+| 权限 | 能做什么 |
+| --- | --- |
+| 1 = 只读 | 查看桶内容、成员、Key、日志 |
+| 2 = 可编辑 | 再增加修改桶内容（保存即生效，JSON 会校验格式） |
+| 3 = 可管理 | 再增加添加/移除成员、创建/撤销 Key |
+
+管理员在后台拥有全部权限。一个桶可分配给多个成员，同一账号同时以网站账号和软件账号被分配时取最高权限。
+
+### 3. 数据表与迁移
+
+| 表 | 用途 |
+| --- | --- |
+| `ma_site_user` / `ma_site_user_bind` | 网站账号与软件账号绑定关系 |
+| `ma_config_bucket` | 桶元数据与文本/JSON 内容（最大 2MB） |
+| `ma_config_bucket_member` | 成员授权，账号类型 site/soft + 权限位 |
+| `ma_config_bucket_key` | 公开读取 Key，可过期/撤销/计数 |
+| `ma_config_bucket_log` | 注册/登录/建桶/改内容/成员/Key/读取/拒绝日志 |
+
+`ConfigBucketSchemaService` 启动时幂等建表补列并写入管理菜单；无 DDL 权限时手动执行 `myauth/src/main/resources/db/config_bucket_migration.sql`。`ma_config` 新增 `bucket_enabled / bucket_session_ttl / bucket_rate_limit_hour`，在后台「系统设置 → 基础配置 → 系统参数 → 配置桶」修改，保存即生效。旧的 `ma_user_reply*` 三表保留作历史，确认无用后按脚本末尾注释手工删除。
+
+### 4. 软件读取
+
+`GET /myauth/bucket/public?key=cbk_xxx` 免登录读取，校验 Key 状态/过期、桶状态，按 IP 限流并记日志。返回：
+
+```json
+{
+  "bucketId": 1, "name": "客服配置", "contentType": "json",
+  "content": "{\"客服\": \"...\"}", "data": { "客服": "..." }, "updateTime": 1766000000
+}
+```
+
+`content` 是原文，`data` 是 JSON 解析后的对象（非 JSON 类型时不存在）。修改内容、撤销 Key、停用桶都会立即影响读取。
+
+### 5. 主要接口
+
+| 端 | 方法 | 路径 | 说明 |
+| --- | --- | --- | --- |
+| 公开 | POST | `/bucket/register`、`/bucket/login/site`、`/bucket/login/soft` | 注册/登录，换取 `cb_` 会话 token |
+| 公开 | GET | `/bucket/public?key=xxx` | 公开读取桶内容 |
+| 用户 | GET | `/bucket/buckets`、`/bucket/buckets/{id}` | 我的桶列表 / 详情 |
+| 用户 | PUT | `/bucket/buckets/{id}/content` | 保存内容（需权限≥2） |
+| 用户 | GET/POST/DELETE | `/bucket/buckets/{id}/members` | 成员管理（需权限≥3） |
+| 用户 | GET/POST/DELETE | `/bucket/buckets/{id}/keys` | Key 管理（需权限≥3） |
+| 用户 | GET/POST | `/bucket/buckets/{id}/accounts`、`/bucket/bindings` | 候选账号 / 绑定软件账号 |
+| 管理 | POST | `/web/bucket/list|get|create|update|del` | 桶管理 |
+| 管理 | POST | `/web/bucket/accounts|members|member/add|member/del` | 成员分配 |
+| 管理 | POST | `/web/bucket/keys|key/create|key/revoke|logs` | Key 与日志 |
+
+### 6. 安全与运维注意
+
+- 公开 Key 是只读凭证：建议设过期时间，泄露后立刻撤销；单桶最多 20 个有效 Key。
+- 网站账号密码用 `MD5(salt + 密码)` 存储，不存明文。
+- 账号、软件状态变更会立即影响已有会话；软件账号沿用全局封禁检查。
+- 请求按「账号 + IP」双维度限流，公开读取按 IP 限流，默认 300 次/小时；Redis 故障时放行。
+- 删除桶会同时清理其成员与 Key，操作不可恢复。
+
+---
+
 ### 自用改  https://www.myauthx.cn/  的项目
