@@ -374,11 +374,31 @@ jobs:
           function Start-Myauth {
               param([string]$JarToRun)
               Write-Host "Starting jar: $JarToRun"
-              Start-Process -FilePath $javaExe `
-                  -ArgumentList "-jar", "-Xmx1024M", "-Xms256M", `
-                      "`"$JarToRun`"", "--server.port=$listenPort" `
-                  -WindowStyle Hidden `
-                  -WorkingDirectory $backendDir
+              # JVM options must come BEFORE -jar: "java -jar -Xmx..." would treat -Xmx as the jar file.
+              # Redirect stdout/stderr to files so the java child process does NOT keep the SSH
+              # channel open after this script exits (otherwise ssh-action waits until timeout).
+              $stdoutLog = Join-Path $backendDir "java-stdout.log"
+              $stderrLog = Join-Path $backendDir "java-stderr.log"
+              try {
+                  Start-Process -FilePath $javaExe `
+                      -ArgumentList "-Xmx1024M", "-Xms256M", "-jar", `
+                          "`"$JarToRun`"", "--server.port=$listenPort" `
+                      -WindowStyle Hidden `
+                      -WorkingDirectory $backendDir `
+                      -RedirectStandardOutput $stdoutLog `
+                      -RedirectStandardError $stderrLog `
+                      -ErrorAction Stop
+              } catch {
+                  Write-Host "ERROR: Start-Process failed: $($_.Exception.Message)"
+              }
+              Start-Sleep -Seconds 2
+              $running = Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" `
+                  | Where-Object { $_.CommandLine -like "*$jarName*" }
+              if ($running) {
+                  Write-Host "Java process started PID=$($running.ProcessId -join ',')"
+              } else {
+                  Write-Host "WARN: java process not found right after Start-Process; check $stderrLog"
+              }
           }
 
           # ---- main flow ----
