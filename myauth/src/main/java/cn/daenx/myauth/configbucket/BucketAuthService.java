@@ -1,8 +1,6 @@
 package cn.daenx.myauth.configbucket;
 
-import cn.daenx.myauth.main.entity.User;
 import cn.daenx.myauth.main.enums.SoftEnums;
-import cn.daenx.myauth.main.enums.UserEnums;
 import cn.daenx.myauth.util.IpUtil;
 import cn.daenx.myauth.util.RedisUtil;
 import jakarta.annotation.Resource;
@@ -150,7 +148,7 @@ public class BucketAuthService {
         }
         guard.checkLoginRate(request);
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT user, pass, ckey, status, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
+                "SELECT user, pass, ckey, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
                 account, softId);
         if (rows.isEmpty()) {
             throw BucketException.unauthorized("账号不存在");
@@ -168,9 +166,6 @@ public class BucketAuthService {
             if ((pass == null || pass.isEmpty()) && (ckey == null || ckey.isEmpty())) {
                 throw BucketException.unauthorized("密码或卡密错误");
             }
-        }
-        if (toInt(row.get("status"), 1) == Integer.valueOf(UserEnums.STATUS_DISABLE.getCode())) {
-            throw BucketException.forbidden("账号已被禁用");
         }
         if (row.get("auth_time") != null) {
             int authTime = ((Number) row.get("auth_time")).intValue();
@@ -209,9 +204,9 @@ public class BucketAuthService {
             Map<String, Object> soft = findSoftById(principal.getFromSoftId());
             checkSoftStatus(toInt(soft.get("status"), 1));
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT status, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
+                    "SELECT auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
                     principal.getUserAccount(), principal.getFromSoftId());
-            if (rows.isEmpty() || toInt(rows.get(0).get("status"), 1) == Integer.valueOf(UserEnums.STATUS_DISABLE.getCode())) {
+            if (rows.isEmpty()) {
                 throw BucketException.forbidden("账号不存在或已被禁用");
             }
             Object auth = rows.get(0).get("auth_time");

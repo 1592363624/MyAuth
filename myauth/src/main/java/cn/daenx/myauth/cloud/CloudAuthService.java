@@ -62,7 +62,7 @@ public class CloudAuthService {
         accessGuard.checkLoginRate(request);
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT user, pass, ckey, status, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
+                "SELECT user, pass, ckey, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?",
                 user.trim(), soft.getId());
         if (rows.isEmpty()) {
             throw CloudException.unauthorized("账号不存在");
@@ -81,9 +81,6 @@ public class CloudAuthService {
             if ((pass == null || pass.isEmpty()) && (ckey == null || ckey.isEmpty())) {
                 throw CloudException.unauthorized("密码或卡密错误");
             }
-        }
-        if (Integer.valueOf(UserEnums.STATUS_DISABLE.getCode()).equals(toInt(row.get("status"), 1))) {
-            throw CloudException.forbidden("账号已被禁用");
         }
         int now = (int) (System.currentTimeMillis() / 1000);
         Object auth = row.get("auth_time");
@@ -187,14 +184,11 @@ public class CloudAuthService {
 
     private void checkUserState(int softId, String user, String token, String source) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT token, status, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?", user, softId);
+                "SELECT token, auth_time FROM ma_user WHERE user = ? AND from_soft_id = ?", user, softId);
         if (rows.isEmpty()) {
             throw CloudException.unauthorized("账号不存在");
         }
         Map<String, Object> row = rows.get(0);
-        if (Integer.valueOf(UserEnums.STATUS_DISABLE.getCode()).equals(toInt(row.get("status"), 1))) {
-            throw CloudException.forbidden("账号已被禁用");
-        }
         Object auth = row.get("auth_time");
         if (auth != null) {
             int authTime = ((Number) auth).intValue();
@@ -245,10 +239,6 @@ public class CloudAuthService {
 
     private String systemGenKey() {
         return genKey;
-    }
-
-    private static int toInt(Object value, int defaultValue) {
-        return value instanceof Number number ? number.intValue() : defaultValue;
     }
 
     private static String str(Object o) {
