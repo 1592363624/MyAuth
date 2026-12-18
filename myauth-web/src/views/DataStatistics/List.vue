@@ -618,14 +618,14 @@ export default {
     kpiCards () {
       const o = this.overview || {}
       return [
-        { title: '累计用户', value: this.formatNum(o.allCount), sub: `今日新增 ${this.formatNum(o.newToday)}`, color: '#69c0ff' },
-        { title: '24h活跃', value: this.formatNum(o.active24h), sub: `今日登录 ${this.formatNum(o.loginToday)}`, color: '#95de64' },
-        { title: '有效授权', value: this.formatNum(o.authValid), sub: `永久 ${this.formatNum(o.authPermanent)}`, color: '#b37feb' },
-        { title: '已过期授权', value: this.formatNum(o.authExpired), sub: '需续费用户', color: '#ff85c0' },
-        { title: '点数余额', value: this.formatNum(o.pointBalance), sub: `累计获得 ${this.formatNum(o.pointIn)}`, color: '#ffd666' },
-        { title: '累计在线', value: this.formatDuration(o.onlineSeconds), sub: `今日 ${this.formatDuration(o.onlineSecondsToday)}`, color: '#5cdbd3' },
-        { title: '登录会话', value: this.formatNum(o.loginCount), sub: `在线设备 ${this.formatNum(o.openSessions)}`, color: '#ff9c6e' },
-        { title: '软件数量', value: this.formatNum(o.softCount), sub: `7天新增 ${this.formatNum(o.new7d)}`, color: '#ffffff' }
+        { title: '累计用户', value: this.formatNum(o.allCount), sub: `今日新增 ${this.formatNum(o.newToday)}`, color: '#1890ff' },
+        { title: '24h活跃', value: this.formatNum(o.active24h), sub: `今日登录 ${this.formatNum(o.loginToday)}`, color: '#52c41a' },
+        { title: '有效授权', value: this.formatNum(o.authValid), sub: `永久 ${this.formatNum(o.authPermanent)}`, color: '#722ed1' },
+        { title: '已过期授权', value: this.formatNum(o.authExpired), sub: '需续费用户', color: '#eb2f96' },
+        { title: '点数余额', value: this.formatNum(o.pointBalance), sub: `累计获得 ${this.formatNum(o.pointIn)}`, color: '#fa8c16' },
+        { title: '累计在线', value: this.formatDuration(o.onlineSeconds), sub: `今日 ${this.formatDuration(o.onlineSecondsToday)}`, color: '#13c2c2' },
+        { title: '登录会话', value: this.formatNum(o.loginCount), sub: `在线设备 ${this.formatNum(o.openSessions)}`, color: '#fa541c' },
+        { title: '软件数量', value: this.formatNum(o.softCount), sub: `7天新增 ${this.formatNum(o.new7d)}`, color: '#262626' }
       ]
     }
   },
@@ -1095,14 +1095,21 @@ export default {
 }
 
 .kpi-card {
-  background: #14161c;
-  border: 1px solid #232733;
+  background: #fff;
+  border: 1px solid #e8e8e8;
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.2s, border-color 0.2s;
+
+  &:hover {
+    border-color: #91d5ff;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  }
 
   .kpi-title {
-    color: #8c8c8c;
+    color: #595959;
     font-size: 12px;
   }
 
@@ -1114,7 +1121,7 @@ export default {
   }
 
   .kpi-sub {
-    color: #6b7280;
+    color: #8c8c8c;
     font-size: 12px;
   }
 }

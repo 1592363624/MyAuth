@@ -15,7 +15,7 @@
         >
           <a-tab-pane
             key="tab1"
-            tab="账号密码登录"
+            tab="管理员登录"
           >
             <a-form-item>
               <a-input
@@ -63,7 +63,7 @@
           </a-tab-pane>
           <a-tab-pane
             key="tab2"
-            tab="用户账号登录"
+            tab="用户登录"
           >
             <a-radio-group v-model="userAccountType" buttonStyle="solid" style="margin-bottom:18px">
               <a-radio-button value="site">网站账号</a-radio-button>
