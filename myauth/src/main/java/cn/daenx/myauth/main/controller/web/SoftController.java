@@ -12,6 +12,7 @@ import cn.daenx.myauth.base.vo.Result;
 import cn.daenx.myauth.base.vo.MyPage;
 import cn.daenx.myauth.main.entity.Soft;
 import cn.daenx.myauth.main.service.FeatureSignKeyService;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.ISoftService;
 import cn.daenx.myauth.util.RedisUtil;
 import com.alibaba.fastjson.JSONObject;
@@ -40,6 +41,8 @@ public class SoftController {
     private FeatureSignKeyService featureSignKeyService;
     @Resource
     private RedisUtil redisUtil;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 获取软件列表
@@ -48,7 +51,7 @@ public class SoftController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getSoftList")
     public Result getSoftList(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -57,7 +60,8 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(myPage.getPageIndex()) || CheckUtils.isObjectEmpty(myPage.getPageSize())) {
             return Result.error("页码和尺寸参数不能为空");
         }
-        return softService.getSoftList(soft, myPage);
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        return softService.getSoftList(soft, myPage, admin);
     }
 
     /**
@@ -94,7 +98,7 @@ public class SoftController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("updSoft")
     public Result updSoft(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -117,6 +121,8 @@ public class SoftController {
         if (soft.getDownloadAuth() != null && soft.getDownloadAuth() != 0 && soft.getDownloadAuth() != 1) {
             return Result.error("downloadAuth只能是0或1");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, soft.getId());
         return softService.updSoft(soft);
     }
 
@@ -127,7 +133,7 @@ public class SoftController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("delSoft")
     public Result delSoft(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -138,6 +144,8 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(soft.getId())) {
             return Result.error("id不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, soft.getId());
         return softService.delSoft(soft);
     }
 
@@ -148,7 +156,7 @@ public class SoftController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getSoft")
     public Result getSoft(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -159,6 +167,9 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(soft.getId()) && CheckUtils.isObjectEmpty(soft.getSkey())) {
             return Result.error("id和skey不能全部为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        Integer targetSoftId = soft.getId() != null ? soft.getId() : adminSoftScopeService.softIdOfSoftSkey(soft.getSkey());
+        adminSoftScopeService.require(admin, targetSoftId);
         return softService.getSoft(soft);
     }
 
@@ -169,12 +180,13 @@ public class SoftController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getSoftListEx")
     public Result getSoftListEx(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
         Soft soft = jsonObject.toJavaObject(Soft.class);
-        return softService.getSoftListEx(soft);
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        return softService.getSoftListEx(soft, admin);
     }
 
     @NoEncryptNoSign
@@ -183,10 +195,6 @@ public class SoftController {
     public Result getMySoftListEx(HttpServletRequest request){
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
         Admin admin = (Admin) request.getAttribute("obj_admin");
-        Role role = (Role) redisUtil.get("role:" + admin.getRole());
-        if (role.getFromSoftId().equals("0")) {
-            return Result.error("超级管理员无法使用此接口");
-        }
         return softService.getMySoftListEx(admin);
     }
 
@@ -196,7 +204,7 @@ public class SoftController {
      * 公钥由开发者复制进客户端 hardcoded.go 后重新编译。
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("genFeatureSignKey")
     public Result genFeatureSignKey(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -204,6 +212,8 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(id)) {
             return Result.error("软件ID不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, id);
         try {
             return Result.ok("密钥已生成，请复制公钥到客户端", featureSignKeyService.generateAndSave(id));
         } catch (Exception e) {
@@ -214,7 +224,7 @@ public class SoftController {
 
     /** 列出某软件的公钥（不含私钥），用于后台核对与轮换 */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("listFeatureSignKeys")
     public Result listFeatureSignKeys(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -222,12 +232,14 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(id)) {
             return Result.error("软件ID不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, id);
         return Result.ok("获取成功", featureSignKeyService.listPublicKeys(id));
     }
 
     /** 维护该软件的功能规则 JSON（服务端据此计算 features） */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("updFeatureRules")
     public Result updFeatureRules(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -244,6 +256,8 @@ public class SoftController {
         if (invalid != null) {
             return Result.error(invalid);
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, softId);
         int rows = featureSignKeyService.updateRules(keyId, softId, rules);
         if (rows == 0) {
             return Result.error("密钥记录不存在");
@@ -258,7 +272,7 @@ public class SoftController {
      * 同一软件同时只允许一把启用：启用一把时其余密钥自动停用。
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("updFeatureSignKeyStatus")
     public Result updFeatureSignKeyStatus(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -272,6 +286,8 @@ public class SoftController {
         if (status != 0 && status != 1) {
             return Result.error("status 只能是 0（停用）或 1（启用）");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, softId);
         int rows = featureSignKeyService.updateStatus(keyId, softId, status);
         if (rows == 0) {
             return Result.error("密钥记录不存在");
@@ -282,7 +298,7 @@ public class SoftController {
 
     /** 删除某把密钥 */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("delFeatureSignKey")
     public Result delFeatureSignKey(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -291,6 +307,8 @@ public class SoftController {
         if (CheckUtils.isObjectEmpty(keyId) || CheckUtils.isObjectEmpty(softId)) {
             return Result.error("keyId / softId 不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, softId);
         int rows = featureSignKeyService.deleteKey(keyId, softId);
         if (rows == 0) {
             return Result.error("密钥记录不存在");

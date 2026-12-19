@@ -6,6 +6,7 @@ import cn.daenx.myauth.util.CheckUtils;
 import cn.daenx.myauth.util.MyUtils;
 import cn.daenx.myauth.base.vo.MyPage;
 import cn.daenx.myauth.base.vo.Result;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.ISoftService;
 import cn.daenx.myauth.main.service.VersionFileService;
 import cn.daenx.myauth.util.RedisUtil;
@@ -54,6 +55,8 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
     private PlogMapper plogMapper;
     @Resource
     private VersionFileService versionFileService;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 获取软件列表
@@ -73,6 +76,33 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
         }
         IPage<Soft> softPage = softMapper.selectPage(page, getQwSoft(soft));
         return Result.ok("获取成功", softPage);
+    }
+
+    @Override
+    public Result getSoftList(Soft soft, MyPage myPage, Admin admin) {
+        Page<Soft> page = new Page<>(myPage.getPageIndex(), myPage.getPageSize(), true);
+        if (!CheckUtils.isObjectEmpty(myPage.getOrders())) {
+            for (int i = 0; i < myPage.getOrders().size(); i++) {
+                myPage.getOrders().get(i).setColumn(MyUtils.camelToUnderline(myPage.getOrders().get(i).getColumn()));
+            }
+            page.setOrders(myPage.getOrders());
+        }
+        LambdaQueryWrapper<Soft> wrapper = getQwSoft(soft);
+        applySoftScope(wrapper, admin);
+        IPage<Soft> softPage = softMapper.selectPage(page, wrapper);
+        return Result.ok("获取成功", softPage);
+    }
+
+    private void applySoftScope(LambdaQueryWrapper<Soft> wrapper, Admin admin) {
+        Set<Integer> allowed = adminSoftScopeService.resolve(admin);
+        if (allowed == null) {
+            return;
+        }
+        if (allowed.isEmpty()) {
+            wrapper.eq(Soft::getId, -1);
+        } else {
+            wrapper.in(Soft::getId, allowed);
+        }
     }
 
     /**
@@ -258,6 +288,18 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
         return Result.ok("获取成功", maps);
     }
 
+    @Override
+    public Result getSoftListEx(Soft softC, Admin admin) {
+        LambdaQueryWrapper<Soft> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(Soft::getId, Soft::getName, Soft::getSkey);
+        if (!CheckUtils.isObjectEmpty(softC.getName())) {
+            wrapper.like(Soft::getName, softC.getName());
+        }
+        applySoftScope(wrapper, admin);
+        List<Map<String, Object>> maps = softMapper.selectMaps(wrapper);
+        return Result.ok("获取成功", maps);
+    }
+
     /**
      * 获取软件列表_全部_简要_自助用
      *
@@ -282,15 +324,30 @@ public class SoftServiceImpl extends ServiceImpl<SoftMapper, Soft> implements IS
      */
     @Override
     public Result getMySoftListEx(Admin admin) {
-        LambdaQueryWrapper<Soft> mySoftLambdaQueryWrapper = new LambdaQueryWrapper<>();
-        mySoftLambdaQueryWrapper.select(Soft::getId,Soft::getName);
-        Role role = (Role) redisUtil.get("role:" + admin.getRole());
-        String[] fromSoftIdArr = role.getFromSoftId().split(",");
+        Set<Integer> allowed = adminSoftScopeService.resolve(admin);
         Collection<Object> list = new ArrayList<>();
-        for (String s : fromSoftIdArr) {
-            Soft obj = (Soft) redisUtil.get("id:soft:" + s);
-            Map<String,Object> map = new HashMap<>();
-            map.put("id", s);
+        if (allowed == null) {
+            // 超管角色且沿用历史范围时返回全部软件
+            LambdaQueryWrapper<Soft> wrapper = new LambdaQueryWrapper<>();
+            wrapper.select(Soft::getId, Soft::getName);
+            for (Soft soft : softMapper.selectList(wrapper)) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("id", soft.getId());
+                map.put("name", soft.getName());
+                list.add(map);
+            }
+            return Result.ok("获取成功", list);
+        }
+        for (Integer softId : allowed) {
+            Soft obj = (Soft) redisUtil.get("id:soft:" + softId);
+            if (obj == null) {
+                obj = softMapper.selectById(softId);
+            }
+            if (obj == null) {
+                continue;
+            }
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", softId);
             map.put("name", obj.getName());
             list.add(map);
         }

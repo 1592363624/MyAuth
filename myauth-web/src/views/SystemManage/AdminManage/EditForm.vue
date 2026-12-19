@@ -44,20 +44,22 @@
         </a-form-model-item>
 
         <a-form-model-item
-          label="软件"
+          label="管理软件"
           prop="fromSoftId"
+          extra="可多选；不选表示 0 个软件，该管理员不能管理任何软件"
         >
           <a-select
             v-model="entity.fromSoftId"
+            mode="multiple"
             allowClear
             showSearch
             :filterOption="filterOption"
-            placeholder="软件"
-            @change="softChange"
+            placeholder="可多选，或不选"
           >
             <a-select-option
               v-for="item in softListEx"
               :key="item.id"
+              :value="item.id"
             >{{ item.name }}</a-select-option>
           </a-select>
         </a-form-model-item>
@@ -156,6 +158,8 @@ export default {
         this.$http.post('/myauth/web/getAdmin', { id }).then(resJson => {
           if (resJson.success) {
             this.entity = resJson.result
+            const raw = this.entity.fromSoftId
+            this.entity.fromSoftId = raw ? String(raw).split(',') : []
           } else {
             this.$message.error(resJson.msg)
           }
@@ -171,6 +175,9 @@ export default {
           return
         }
         const url = this.behaviorType == 1 ? '/myauth/web/addAdmin' : this.behaviorType == 2 ? '/myauth/web/updAdmin' : ''
+        const softValue = this.entity.fromSoftId
+        const softIds = Array.isArray(softValue) ? softValue : (softValue ? String(softValue).split(',') : [])
+        this.entity.fromSoftId = softIds.filter(item => item !== null && item !== undefined && item !== '').join(',')
         this.confirmLoading = true
         if (url) {
           this.$http.post(url, this.entity).then(resJson => {
@@ -191,11 +198,7 @@ export default {
       this.$http.post('/myauth/web/getSoftListEx', { name }).then(resJson => {
         if (resJson.success) {
           this.softListEx = resJson.result
-          if (resJson.result.length > 0) {
-            this.softId = resJson.result[0].id
-            this.entity.fromSoftId = resJson.result[0].id
-            this.softChange()
-          }
+          // 不默认选软件：允许创建 0 个软件的管理员
         } else {
           this.$message.error(resJson.msg)
           console.error(resJson)
@@ -203,7 +206,7 @@ export default {
       })
     },
     getRoleListEx (name = '') {
-      this.$http.post('/myauth/web/getRoleListEx', { name, fromSoftId: this.entity.fromSoftId }).then(resJson => {
+      this.$http.post('/myauth/web/getRoleListEx', { name }).then(resJson => {
         if (resJson.success) {
           this.roleList = resJson.result
           if (resJson.result.length > 0) {

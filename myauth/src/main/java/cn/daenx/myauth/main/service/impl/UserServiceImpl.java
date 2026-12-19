@@ -2,6 +2,7 @@ package cn.daenx.myauth.main.service.impl;
 
 import cn.daenx.myauth.main.entity.*;
 import cn.daenx.myauth.main.mapper.*;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.IEmailService;
 import cn.daenx.myauth.util.CheckUtils;
 import cn.daenx.myauth.util.MyUtils;
@@ -57,6 +58,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private VersionMapper versionMapper;
     @Resource
     private AdminMapper adminMapper;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
     @Resource
     private IEmailService emailService;
     @Resource
@@ -1585,10 +1588,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
      */
     @Override
     public Result getMyUserList(User user, MyPage myPage, Admin admin) {
-        Role role = (Role) redisUtil.get("role:" + admin.getRole());
-        if (role.getFromSoftId().equals("0")) {
-            return Result.error("超级管理员无法使用此接口");
-        }
         user.setFromAdminId(admin.getId());
         //user.setFromSoftId(Integer.parseInt(role.getFromSoftId()));
         Page<User> page = new Page<>(myPage.getPageIndex(), myPage.getPageSize(), true);
@@ -1598,7 +1597,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             }
             page.setOrders(filterNoSortColumns(myPage.getOrders()));
         }
-        IPage<User> msgPage = userMapper.selectPage(page, getQwUserMy(user));
+        IPage<User> msgPage = userMapper.selectPage(page, getQwUserMy(user, admin));
         for (int i = 0; i < msgPage.getRecords().size(); i++) {
             if (!CheckUtils.isObjectEmpty(msgPage.getRecords().get(i).getFromSoftId())) {
                 Soft obj = (Soft) redisUtil.get("id:soft:" + msgPage.getRecords().get(i).getFromSoftId());
@@ -1631,7 +1630,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
      * @param user
      * @return
      */
-    public LambdaQueryWrapper<User> getQwUserMy(User user) {
+    public LambdaQueryWrapper<User> getQwUserMy(User user, Admin admin) {
         LambdaQueryWrapper<User> LambdaQueryWrapper = new LambdaQueryWrapper<>();
         LambdaQueryWrapper.like(!CheckUtils.isObjectEmpty(user.getUser()), User::getUser, user.getUser());
         LambdaQueryWrapper.like(!CheckUtils.isObjectEmpty(user.getName()), User::getName, user.getName());
@@ -1646,6 +1645,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         LambdaQueryWrapper.like(!CheckUtils.isObjectEmpty(user.getCkey()), User::getCkey, user.getCkey());
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(user.getFromAdminId()), User::getFromAdminId, user.getFromAdminId());
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(user.getFromSoftId()), User::getFromSoftId, user.getFromSoftId());
+        Set<Integer> allowed = adminSoftScopeService.resolve(admin);
+        if (allowed != null) {
+            if (allowed.isEmpty()) {
+                LambdaQueryWrapper.eq(User::getFromSoftId, -1);
+            } else {
+                LambdaQueryWrapper.in(User::getFromSoftId, allowed);
+            }
+        }
         return LambdaQueryWrapper;
     }
 

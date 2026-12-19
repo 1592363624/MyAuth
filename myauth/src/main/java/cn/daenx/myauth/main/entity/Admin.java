@@ -47,6 +47,12 @@ public class Admin extends Model {
 
     private Integer role;
 
+    /**
+     * 可管理的软件ID，逗号分隔。
+     * null=历史数据（沿用角色范围）；空串=0 个软件；"1,2"=明确多个软件。
+     */
+    private String fromSoftId;
+
     private String money;
 
     @TableField(exist = false)

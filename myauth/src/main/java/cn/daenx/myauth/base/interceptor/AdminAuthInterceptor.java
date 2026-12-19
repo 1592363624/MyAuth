@@ -5,6 +5,7 @@ import cn.daenx.myauth.base.annotation.NoEncryptNoSign;
 import cn.daenx.myauth.base.vo.Result;
 import cn.daenx.myauth.main.entity.Admin;
 import cn.daenx.myauth.main.entity.Role;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.enums.AdminEnums;
 import cn.daenx.myauth.main.enums.NoEncryptNoSignEnums;
 import cn.daenx.myauth.main.mapper.AdminMapper;
@@ -37,6 +38,8 @@ public class AdminAuthInterceptor extends BaseInterceptor {
     private AdminMapper adminMapper;
     @Resource
     private RedisUtil redisUtil;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -103,6 +106,9 @@ public class AdminAuthInterceptor extends BaseInterceptor {
                 }
             }
             request.setAttribute("obj_admin", admin);
+            // 管理员级软件范围：null=全部，空集合=0 个，非空集合=明确范围。
+            // 业务接口通过 AdminSoftScopeService.require() 做越权校验。
+            request.setAttribute("adminSoftIds", adminSoftScopeService.resolve(admin));
         }
         return true;
     }

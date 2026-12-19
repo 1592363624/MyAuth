@@ -15,6 +15,7 @@ import cn.daenx.myauth.main.enums.AdminEnums;
 import cn.daenx.myauth.main.enums.AlogEnums;
 import cn.daenx.myauth.main.mapper.AdminMapper;
 import cn.daenx.myauth.main.mapper.AlogMapper;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.IAdminService;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -45,6 +46,8 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
     private AlogMapper alogMapper;
     @Resource
     private RedisUtil redisUtil;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 登录
@@ -188,6 +191,26 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
         return LambdaQueryWrapper;
     }
 
+    /** 把逗号分隔的软件 ID 串转成展示用名称，缓存缺失时回退显示 ID */
+    private String buildSoftNames(String csv) {
+        if (csv == null || csv.trim().isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String part : csv.split(",")) {
+            String id = part == null ? "" : part.trim();
+            if (id.isEmpty()) {
+                continue;
+            }
+            Soft soft = (Soft) redisUtil.get("id:soft:" + id);
+            if (sb.length() > 0) {
+                sb.append(",");
+            }
+            sb.append(soft == null ? id : soft.getName());
+        }
+        return sb.toString();
+    }
+
     /**
      * 获取管理员列表
      *
@@ -207,28 +230,24 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
         LambdaQueryWrapper<Admin> qwAdmin = getQwAdmin(admin);
         qwAdmin.ne(Admin::getUser, "admin");
         IPage<Admin> msgPage = adminMapper.selectPage(page, qwAdmin);
-        for (int i = 0; i < msgPage.getRecords().size(); i++) {
-            Role role = (Role) redisUtil.get("role:" + msgPage.getRecords().get(i).getRole());
+        for (Admin record : msgPage.getRecords()) {
+            Role role = (Role) redisUtil.get("role:" + record.getRole());
             if (!CheckUtils.isObjectEmpty(role)) {
-                msgPage.getRecords().get(i).setRoleName(role.getName());
-                if(!role.getFromSoftId().equals("0")){
-                    //Soft obj = (Soft) redisUtil.get("id:soft:" + role.getFromSoftId());
-                    //msgPage.getRecords().get(i).setFromSoftName(obj.getName());
-                    String[] fromSoftIdArr = role.getFromSoftId().split(",");
-                    StringBuilder fromSoftName = new StringBuilder();
-                    for (int j = 0; j < fromSoftIdArr.length; j++) {
-                        Soft obj = (Soft) redisUtil.get("id:soft:" + fromSoftIdArr[j]);
-                        if (j < fromSoftIdArr.length - 1){
-                            fromSoftName.append(obj.getName());
-                            fromSoftName.append(",");
-                        }else{
-                            fromSoftName.append(obj.getName());
-                        }
-                    }
-                    msgPage.getRecords().get(i).setFromSoftName(fromSoftName.toString());
-                }else{
-                    msgPage.getRecords().get(i).setFromSoftName("超级管理员");
+                record.setRoleName(role.getName());
+            }
+            String assigned = record.getFromSoftId();
+            if (assigned == null) {
+                // 历史数据：沿用展示原有角色软件范围
+                String roleSoft = role == null ? "" : role.getFromSoftId();
+                if ("0".equals(roleSoft)) {
+                    record.setFromSoftName("超级管理员");
+                } else {
+                    record.setFromSoftName(buildSoftNames(roleSoft));
                 }
+            } else if (assigned.trim().isEmpty()) {
+                record.setFromSoftName("未分配软件");
+            } else {
+                record.setFromSoftName(buildSoftNames(assigned));
             }
         }
         return Result.ok("获取成功", msgPage);
@@ -258,6 +277,9 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
                     return Result.error("账号已存在");
                 }
             }
+        }
+        if (adminC.getFromSoftId() != null) {
+            adminC.setFromSoftId(adminSoftScopeService.normalizeAndValidate(adminC.getFromSoftId()));
         }
         int num = adminMapper.updateById(adminC);
         if (num <= 0) {
@@ -297,6 +319,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
             return Result.error("账号已存在");
         }
         adminC.setRegTime(Integer.valueOf(MyUtils.getTimeStamp()));
+        adminC.setFromSoftId(adminSoftScopeService.normalizeAndValidate(adminC.getFromSoftId()));
         int num = adminMapper.insert(adminC);
         if (num <= 0) {
             return Result.error("添加失败");

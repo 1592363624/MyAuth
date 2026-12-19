@@ -24,6 +24,9 @@ public interface ISoftService extends IService<Soft> {
      */
     Result getSoftList(Soft soft, MyPage myPage);
 
+    /** 按管理员可管理软件范围过滤的软件列表 */
+    Result getSoftList(Soft soft, MyPage myPage, Admin admin);
+
     /**
      * 添加软件
      *
@@ -63,6 +66,9 @@ public interface ISoftService extends IService<Soft> {
      * @return
      */
     Result getSoftListEx(Soft soft);
+
+    /** 按管理员可管理软件范围过滤的简要软件列表 */
+    Result getSoftListEx(Soft soft, Admin admin);
 
     /**
      * 获取软件列表_全部_简要_自助用

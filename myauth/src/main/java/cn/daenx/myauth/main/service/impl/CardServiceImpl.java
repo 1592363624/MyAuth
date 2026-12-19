@@ -11,6 +11,7 @@ import cn.daenx.myauth.base.vo.Result;
 import cn.daenx.myauth.main.entity.*;
 import cn.daenx.myauth.main.enums.CardEnums;
 import cn.daenx.myauth.main.mapper.*;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.ICardService;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
@@ -27,7 +28,9 @@ import jakarta.annotation.Resource;
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -51,6 +54,8 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
     private AlogMapper alogMapper;
     @Resource
     private RedisUtil redisUtil;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 获取查询条件构造器
@@ -300,10 +305,6 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
      */
     @Override
     public Result getMyCardList(Card card, MyPage myPage, Admin admin) {
-        Role role = (Role) redisUtil.get("role:" + admin.getRole());
-        if (role.getFromSoftId().equals("0")) {
-            return Result.error("超级管理员无法使用此接口");
-        }
         card.setFromAdminId(admin.getId());
         //card.setFromSoftId(Integer.parseInt(role.getFromSoftId()));
         Page<Card> page = new Page<>(myPage.getPageIndex(), myPage.getPageSize(), true);
@@ -313,7 +314,7 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
             }
             page.setOrders(myPage.getOrders());
         }
-        IPage<Card> msgPage = cardMapper.selectPage(page, getQwCardMy(card));
+        IPage<Card> msgPage = cardMapper.selectPage(page, getQwCardMy(card, admin));
         for (int i = 0; i < msgPage.getRecords().size(); i++) {
             Soft obj = (Soft) redisUtil.get("id:soft:" + msgPage.getRecords().get(i).getFromSoftId());
             msgPage.getRecords().get(i).setFromSoftName(obj.getName());
@@ -329,7 +330,7 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
      * @param card
      * @return
      */
-    public LambdaQueryWrapper<Card> getQwCardMy(Card card) {
+    public LambdaQueryWrapper<Card> getQwCardMy(Card card, Admin admin) {
         LambdaQueryWrapper<Card> LambdaQueryWrapper = new LambdaQueryWrapper<>();
         LambdaQueryWrapper.like(!CheckUtils.isObjectEmpty(card.getCkey()), Card::getCkey, card.getCkey());
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(card.getPoint()), Card::getPoint, card.getPoint());
@@ -340,6 +341,14 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(card.getStatus()), Card::getStatus, card.getStatus());
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(card.getFromAdminId()), Card::getFromAdminId, card.getFromAdminId());
         LambdaQueryWrapper.eq(!CheckUtils.isObjectEmpty(card.getFromSoftId()), Card::getFromSoftId, card.getFromSoftId());
+        Set<Integer> allowed = adminSoftScopeService.resolve(admin);
+        if (allowed != null) {
+            if (allowed.isEmpty()) {
+                LambdaQueryWrapper.eq(Card::getFromSoftId, -1);
+            } else {
+                LambdaQueryWrapper.in(Card::getFromSoftId, allowed);
+            }
+        }
         LambdaQueryWrapper.orderBy(true, false, Card::getId);
         return LambdaQueryWrapper;
     }
@@ -356,8 +365,8 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
     @Override
     public Result addMyCard(Integer strategyId, String prefix, Integer count, Admin adminC) {
         Role role = (Role) redisUtil.get("role:" + adminC.getRole());
-        if (role.getFromSoftId().equals("0")) {
-            return Result.error("超级管理员无法使用此接口");
+        if (role == null) {
+            return Result.error("角色不存在");
         }
         Strategy strategy = strategyMapper.selectById(strategyId);
         if (CheckUtils.isObjectEmpty(strategy)) {
@@ -366,20 +375,8 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
         if (!strategy.getStatus().equals(1)) {
             return Result.error("策略已被禁用");
         }
-//        if (!strategy.getFromSoftId().equals(Integer.parseInt(role.getFromSoftId()))) {
-//            return Result.error("非法行为：跨软件使用策略");
-//        }
-        if(!role.getFromSoftId().equals("0")){
-            String[] fromSoftIdArr = role.getFromSoftId().split(",");
-            for (int j = 0; j < fromSoftIdArr.length; j++) {
-                if (fromSoftIdArr[j].equals(strategy.getFromSoftId().toString())){
-                    break;
-                }
-                if(j == fromSoftIdArr.length - 1){
-                    return Result.error("非法行为：跨权限使用策略");
-                }
-            }
-        }
+        // 管理员级软件范围：0 个软件时不能发卡；多个软件时只能使用范围内的策略
+        adminSoftScopeService.require(adminC, strategy.getFromSoftId());
         BigDecimal price = new BigDecimal(strategy.getPrice());
         BigDecimal allPrice = price.multiply(new BigDecimal(count)).multiply(BigDecimal.valueOf(role.getDiscount())).divide(BigDecimal.valueOf(100));
         Admin admin = adminMapper.selectById(adminC.getId());

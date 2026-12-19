@@ -3,6 +3,8 @@ package cn.daenx.myauth.main.controller.web;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import cn.daenx.myauth.base.annotation.AdminLogin;
+import cn.daenx.myauth.main.entity.Admin;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.IVersionService;
 import cn.daenx.myauth.util.CheckUtils;
 import cn.daenx.myauth.base.annotation.NoEncryptNoSign;
@@ -35,6 +37,8 @@ import java.util.List;
 public class VersionController {
     @Resource
     private IVersionService versionService;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 获取版本列表
@@ -43,7 +47,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getVersionList")
     public Result getVersionList(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -58,6 +62,8 @@ public class VersionController {
         if (CheckUtils.isObjectEmpty(version.getFromSoftId())) {
             return Result.error("fromSoftId参数不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, version.getFromSoftId());
         return versionService.getVersionList(version, myPage);
     }
 
@@ -68,7 +74,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getVersion")
     public Result getVersion(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -79,6 +85,11 @@ public class VersionController {
         if (CheckUtils.isObjectEmpty(version.getId()) && CheckUtils.isObjectEmpty(version.getVkey())) {
             return Result.error("id和vkey不能全部为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        Integer targetSoftId = version.getId() != null
+                ? adminSoftScopeService.softIdOfVersion(version.getId())
+                : adminSoftScopeService.softIdOfVersionVkey(version.getVkey());
+        adminSoftScopeService.require(admin, targetSoftId);
         return versionService.getVersion(version);
     }
 
@@ -89,7 +100,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("updVersion")
     public Result updVersion(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -107,6 +118,8 @@ public class VersionController {
                 && CheckUtils.isObjectEmpty(version.getUpdType()) && CheckUtils.isObjectEmpty(version.getStatus())) {
             return Result.error("参数不能全部为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, adminSoftScopeService.softIdOfVersion(version.getId()));
         return versionService.updVersion(version);
     }
 
@@ -117,7 +130,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("addVersion")
     public Result addVersion(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -129,6 +142,8 @@ public class VersionController {
                 || CheckUtils.isObjectEmpty(version.getUpdType()) || CheckUtils.isObjectEmpty(version.getStatus())) {
             return Result.error("参数不全");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, version.getFromSoftId());
         return versionService.addVersion(version);
     }
 
@@ -139,7 +154,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("delVersion")
     public Result delVersion(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -150,6 +165,8 @@ public class VersionController {
         if (CheckUtils.isObjectEmpty(version.getId())) {
             return Result.error("id不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, adminSoftScopeService.softIdOfVersion(version.getId()));
         return versionService.delVersion(version);
     }
 
@@ -161,7 +178,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("batchUpdVersionStatus")
     public Result batchUpdVersionStatus(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -189,6 +206,12 @@ public class VersionController {
         if (idList.isEmpty()) {
             return Result.error("请选择需要操作的版本");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        List<Integer> softIds = new ArrayList<>();
+        for (Integer versionId : idList) {
+            softIds.add(adminSoftScopeService.softIdOfVersion(versionId));
+        }
+        adminSoftScopeService.requireAll(admin, softIds);
         return versionService.batchUpdVersionStatus(idList, status);
     }
 
@@ -199,7 +222,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getVersionListEx")
     public Result getVersionListEx(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -210,6 +233,8 @@ public class VersionController {
         if (CheckUtils.isObjectEmpty(version.getFromSoftId())) {
             return Result.error("fromSoftId参数不能为空");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, version.getFromSoftId());
         return versionService.getVersionListEx(version);
     }
 
@@ -220,7 +245,7 @@ public class VersionController {
      * @return
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("addVersionAndMsg")
     public Result addVersionAndMsg(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -234,6 +259,8 @@ public class VersionController {
                 || CheckUtils.isObjectEmpty(msg.getKeyword()) || CheckUtils.isObjectEmpty(msg.getMsg())) {
             return Result.error("参数不全");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, version.getFromSoftId());
         return versionService.addVersionAndMsg(version, msg);
     }
 

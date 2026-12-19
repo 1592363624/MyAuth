@@ -3,8 +3,10 @@ package cn.daenx.myauth.main.controller.web;
 import cn.daenx.myauth.base.annotation.AdminLogin;
 import cn.daenx.myauth.base.annotation.NoEncryptNoSign;
 import cn.daenx.myauth.base.vo.Result;
+import cn.daenx.myauth.main.entity.Admin;
 import cn.daenx.myauth.main.entity.Version;
 import cn.daenx.myauth.main.mapper.VersionMapper;
+import cn.daenx.myauth.main.service.AdminSoftScopeService;
 import cn.daenx.myauth.main.service.VersionFileService;
 import cn.daenx.myauth.util.CheckUtils;
 import com.alibaba.fastjson.JSONObject;
@@ -41,12 +43,14 @@ public class VersionFileController {
     private VersionFileService versionFileService;
     @Resource
     private VersionMapper versionMapper;
+    @Resource
+    private AdminSoftScopeService adminSoftScopeService;
 
     /**
      * 上传/替换某版本的安装包（multipart/form-data，字段 file + versionId）
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("uploadVersionFile")
     public Result uploadVersionFile(@RequestParam("versionId") Integer versionId,
                                     @RequestParam("file") MultipartFile file,
@@ -61,6 +65,8 @@ public class VersionFileController {
         if (CheckUtils.isObjectEmpty(version)) {
             return Result.error("版本不存在");
         }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, version.getFromSoftId());
         try {
             Map<String, Object> view = versionFileService.upload(
                     version.getFromSoftId(), version.getId(), version.getVer(), file);
@@ -77,7 +83,7 @@ public class VersionFileController {
      * 查询某版本的安装包信息（未上传时 result 为空）
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("getVersionFile")
     public Result getVersionFile(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -85,6 +91,12 @@ public class VersionFileController {
         if (CheckUtils.isObjectEmpty(versionId)) {
             return Result.error("versionId不能为空");
         }
+        Version target = versionMapper.selectById(versionId);
+        if (CheckUtils.isObjectEmpty(target)) {
+            return Result.error("版本不存在");
+        }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, target.getFromSoftId());
         return Result.ok("获取成功", versionFileService.getViewByVersionId(versionId));
     }
 
@@ -92,7 +104,7 @@ public class VersionFileController {
      * 删除某版本的安装包（记录 + 磁盘文件）
      */
     @NoEncryptNoSign
-    @AdminLogin
+    @AdminLogin(is_super_role = false)
     @PostMapping("delVersionFile")
     public Result delVersionFile(HttpServletRequest request) {
         JSONObject jsonObject = (JSONObject) request.getAttribute("json");
@@ -100,6 +112,12 @@ public class VersionFileController {
         if (CheckUtils.isObjectEmpty(versionId)) {
             return Result.error("versionId不能为空");
         }
+        Version target = versionMapper.selectById(versionId);
+        if (CheckUtils.isObjectEmpty(target)) {
+            return Result.error("版本不存在");
+        }
+        Admin admin = (Admin) request.getAttribute("obj_admin");
+        adminSoftScopeService.require(admin, target.getFromSoftId());
         versionFileService.deleteByVersionId(versionId);
         return Result.ok("删除成功");
     }

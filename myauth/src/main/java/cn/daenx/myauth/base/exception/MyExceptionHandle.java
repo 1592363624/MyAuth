@@ -32,6 +32,15 @@ public class MyExceptionHandle {
 
 
     /**
+     * 管理员软件范围越权：直接返回可读提示
+     */
+    @ExceptionHandler(cn.daenx.myauth.main.exception.AdminSoftScopeException.class)
+    public Result<?> adminSoftScopeException(cn.daenx.myauth.main.exception.AdminSoftScopeException e) {
+        log.info("管理员软件范围校验失败: {}", e.getMessage());
+        return Result.error(e.getMessage());
+    }
+
+    /**
      * 配置云业务异常：保留业务状态码与提示
      */
     @ExceptionHandler(cn.daenx.myauth.cloud.CloudException.class)
