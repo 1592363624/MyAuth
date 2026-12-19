@@ -283,6 +283,8 @@ jobs:
           $listenPort = 6401   # keep in sync with the Baota command line --server.port=6401
           $javaExe    = "C:\BtSoft\jdk\jdk21\bin\java.exe"
           # Fixed GitHub Release download URL (public repo, anonymous access)
+          # Cache-buster: same asset name is overwritten on every run; the query string forces
+          # CDNs/proxies to fetch the current asset instead of a stale cached copy.
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/download/always-latest/$jarName"
 
           $jarPath    = Join-Path $backendDir $jarName
@@ -405,27 +407,30 @@ jobs:
 
           # 1. Download the latest jar from the GitHub Release to myauth.jar.new
           #    Downloading to .new (not the official name) avoids a file-lock conflict with the
-          #    running java process. If the download fails (network/Release not ready) we keep the
-          #    old process untouched, so production is unaffected.
-          if (Test-Path $newJarPath) {
-              # Clear a leftover .new first to avoid stale-state misjudgment
-              Remove-Item -Path $newJarPath -Force -ErrorAction SilentlyContinue
-          }
-          Write-Host "Downloading from GitHub Release $releaseUrl ..."
-          # Invoke-WebRequest download; -UseBasicParsing avoids the IE engine overhead
-          try {
-              Invoke-WebRequest -Uri $releaseUrl -OutFile $newJarPath -UseBasicParsing -TimeoutSec 600
-              $dlSize = (Get-Item $newJarPath).Length
-              if ($dlSize -lt 10MB) {
-                  Write-Host "WARN: download result is only ${dlSize}B, likely incomplete; deleting and skipping replacement"
+          #    running java process. A partial download is a real deployment failure: never
+          #    restart the old jar and report success. Retry with a cache-buster, then fail hard.
+          $downloadOk = $false
+          for ($attempt = 1; $attempt -le 5; $attempt++) {
+              if (Test-Path $newJarPath) {
                   Remove-Item -Path $newJarPath -Force -ErrorAction SilentlyContinue
-              } else {
-                  Write-Host "Download OK, myauth.jar.new size $dlSize bytes"
               }
-          } catch {
-              Write-Host "ERROR: failed to download from Release ($($_.Exception.Message))"
-              # Do not throw; let the flow keep the existing jar (effectively keeping the old
-              # version running), so an occasional download failure does not crash the deploy.
+              $attemptUrl = "$($releaseUrl)?attempt=$attempt"
+              Write-Host "Downloading from GitHub Release (attempt $attempt/5): $attemptUrl"
+              try {
+                  Invoke-WebRequest -Uri $attemptUrl -OutFile $newJarPath -UseBasicParsing -TimeoutSec 600
+                  $dlSize = (Get-Item $newJarPath).Length
+                  if ($dlSize -ge 60MB) {
+                      Write-Host "Download OK, myauth.jar.new size $dlSize bytes"
+                      $downloadOk = $true
+                      break
+                  }
+                  Write-Host "WARN: download result is only ${dlSize}B, likely incomplete; retrying"
+              } catch {
+                  Write-Host "ERROR: download attempt $attempt failed: $($_.Exception.Message)"
+              }
+          }
+          if (-not $downloadOk) {
+              throw "FATAL: could not download a complete myauth.jar after 5 attempts; keeping the existing jar and failing this deployment"
           }
 
           # 2. Clean stale intermediate files / quarantine broken jars
@@ -697,9 +702,11 @@ jobs:
           $tgz = Join-Path $webDir "dist.tar.gz"
           # Fixed GitHub Release download URL (public repo, anonymous access)
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/download/always-latest/dist.tar.gz"
-          Write-Host "Downloading from Release: $releaseUrl"
+          # Cache-buster so a fixed asset name does not serve a stale CDN copy.
+          $downloadUrl = "$($releaseUrl)?run=${{ github.run_number }}"
+          Write-Host "Downloading from Release: $downloadUrl"
           try {
-              Invoke-WebRequest -Uri $releaseUrl -OutFile $tgz -UseBasicParsing -TimeoutSec 600
+              Invoke-WebRequest -Uri $downloadUrl -OutFile $tgz -UseBasicParsing -TimeoutSec 600
           } catch {
               throw "Failed to download dist.tar.gz: $($_.Exception.Message)"
           }
