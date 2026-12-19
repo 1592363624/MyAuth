@@ -53,13 +53,15 @@
             mode="multiple"
             allowClear
             showSearch
+            optionFilterProp="label"
             :filterOption="filterOption"
             placeholder="可多选，或不选"
           >
             <a-select-option
               v-for="item in softListEx"
               :key="item.id"
-              :value="item.id"
+              :value="item.id + ''"
+              :label="item.name"
             >{{ item.name }}</a-select-option>
           </a-select>
         </a-form-model-item>
@@ -144,6 +146,8 @@ export default {
     init () {
       this.visible = true
       this.entity = {}
+      // Vue 2 对后续新增属性不响应式，必须先用 $set 初始化多选值
+      this.$set(this.entity, 'fromSoftId', [])
       this.$nextTick(() => {
         this.$refs.form.clearValidate()
       })
@@ -159,7 +163,7 @@ export default {
           if (resJson.success) {
             this.entity = resJson.result
             const raw = this.entity.fromSoftId
-            this.entity.fromSoftId = raw ? String(raw).split(',') : []
+            this.$set(this.entity, 'fromSoftId', raw ? String(raw).split(',').filter(item => item !== '') : [])
           } else {
             this.$message.error(resJson.msg)
           }
@@ -177,7 +181,10 @@ export default {
         const url = this.behaviorType == 1 ? '/myauth/web/addAdmin' : this.behaviorType == 2 ? '/myauth/web/updAdmin' : ''
         const softValue = this.entity.fromSoftId
         const softIds = Array.isArray(softValue) ? softValue : (softValue ? String(softValue).split(',') : [])
-        this.entity.fromSoftId = softIds.filter(item => item !== null && item !== undefined && item !== '').join(',')
+        this.entity.fromSoftId = softIds
+          .map(item => String(item))
+          .filter(item => item !== '')
+          .join(',')
         this.confirmLoading = true
         if (url) {
           this.$http.post(url, this.entity).then(resJson => {
