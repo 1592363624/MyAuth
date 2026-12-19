@@ -265,6 +265,8 @@ public class DownloadService {
 
         long length = Math.max(0, end - start + 1);
         response.setStatus(partial ? HttpServletResponse.SC_PARTIAL_CONTENT : HttpServletResponse.SC_OK);
+        // 同版本重复上传会替换内容，禁止浏览器/CDN 缓存旧包
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setContentType("application/octet-stream");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
                 org.springframework.http.ContentDisposition.attachment()
@@ -347,6 +349,7 @@ public class DownloadService {
 
     private static void writeJson(HttpServletResponse response, int status, String json) throws IOException {
         response.setStatus(status);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/json; charset=UTF-8");
         response.getWriter().write(json);

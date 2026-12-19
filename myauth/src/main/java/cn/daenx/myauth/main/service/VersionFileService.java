@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +24,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -31,7 +33,8 @@ import java.util.UUID;
  *
  * 设计要点：
  * - 文件落盘到 jar 外部目录（系统设置「下载设置 → 存储目录」，默认 ./files），避免流水线部署覆盖上传内容；
- * - 磁盘文件名 = 清理后的版本号 + 随机后缀 + 原扩展名，避免中文/路径穿越/重名覆盖；
+ * - 磁盘文件名 = 软件ID + 版本号 + 安全文件名（确定性），同软件同版本重复上传链接不变，
+ *   不同版本/不同软件互不冲突；非 ASCII 字符会被替换为下划线并统一小写；
  * - 下载统一走后端接口（系统设置「下载接口前缀」，默认 /myauth/dl/file/），由后端完成鉴权与计数，
  *   因此支持按软件配置「公开下载 / 需终端用户登录下载」；
  * - 存储目录、链接前缀、下载页地址、票据有效期均来自系统设置 ma_config，非密钥不走 GitHub Secret；
@@ -163,41 +166,45 @@ public class VersionFileService {
      */
     public Map<String, Object> upload(int softId, int versionId, String ver, MultipartFile file) throws IOException {
         String origName = cleanOrigName(file.getOriginalFilename());
-        String ext = extractExt(origName);
         Path dir = getBaseDir();
         Files.createDirectories(dir);
-        String storedName = buildStoredName(dir, ver, ext);
-        Path tmp = safeResolve(storedName + ".tmp");
+        // 确定性文件名：同软件+同版本+同文件名 -> 同一个直链；不同版本/软件互不冲突
+        String storedName = buildStoredName(softId, ver, origName);
+        String suffix = randomSuffix();
+        Path tmp = safeResolve(storedName + ".tmp-" + suffix);
         Path target = safeResolve(storedName);
+        Path backup = Files.exists(target) ? safeResolve(storedName + ".bak-" + suffix) : null;
 
         String sha256;
+        long size;
         try (InputStream in = file.getInputStream();
              OutputStream out = Files.newOutputStream(tmp, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
             MessageDigest md = sha256Digest();
             byte[] buf = new byte[64 * 1024];
             int n;
+            long written = 0;
             while ((n = in.read(buf)) != -1) {
                 md.update(buf, 0, n);
                 out.write(buf, 0, n);
+                written += n;
             }
             sha256 = toHex(md.digest());
+            size = written;
         } catch (IOException | RuntimeException e) {
             deleteQuietly(tmp);
             throw e;
         }
 
-        try {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            deleteQuietly(tmp);
-            throw e;
-        }
-
-        long size = Files.size(target);
-        int now = (int) (System.currentTimeMillis() / 1000);
         Map<String, Object> old = findRowByVersionId(versionId);
+        boolean moved = false;
+        int now = (int) (System.currentTimeMillis() / 1000);
         try {
-            // 单条 UPSERT 保证原子性：失败时旧记录仍在，不会出现「记录被删、旧文件成孤儿」
+            if (backup != null) {
+                Files.copy(target, backup, StandardCopyOption.REPLACE_EXISTING);
+            }
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            moved = true;
+            // 单条 UPSERT：按 versionId 替换记录，旧版本记录不受影响
             jdbcTemplate.update(
                     "INSERT INTO ma_version_file " +
                             "(from_soft_id, from_version_id, orig_name, stored_name, file_size, sha256, add_time) " +
@@ -206,13 +213,31 @@ public class VersionFileService {
                             "stored_name = VALUES(stored_name), file_size = VALUES(file_size), " +
                             "sha256 = VALUES(sha256), add_time = VALUES(add_time)",
                     softId, versionId, origName, storedName, size, sha256, now);
-        } catch (RuntimeException e) {
-            // 数据库写入失败则回滚磁盘文件，避免出现无引用的孤儿文件
-            deleteQuietly(target);
+        } catch (IOException | RuntimeException e) {
+            // DB 失败时把旧文件恢复回去，避免固定文件名被覆盖后旧包丢失
+            if (moved) {
+                if (backup != null) {
+                    try {
+                        Files.move(backup, target, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException restoreError) {
+                        log.warn("恢复旧安装包失败: storedName={}, msg={}", storedName, restoreError.getMessage());
+                        deleteQuietly(target);
+                    }
+                } else {
+                    deleteQuietly(target);
+                }
+            }
+            deleteQuietly(tmp);
+            deleteQuietly(backup);
             throw e;
         }
+        deleteQuietly(backup);
+        // 仅在文件名真的变化时才删除旧物理文件；同版本重复上传不能删自己
         if (old != null) {
-            deletePhysical(str(old.get("stored_name")));
+            String oldStoredName = str(old.get("stored_name"));
+            if (!oldStoredName.isEmpty() && !oldStoredName.equals(storedName)) {
+                deletePhysical(oldStoredName);
+            }
         }
         log.info("版本安装包已上传: softId={}, versionId={}, origName={}, storedName={}, size={}",
                 softId, versionId, origName, storedName, size);
@@ -434,7 +459,7 @@ public class VersionFileService {
         if (!prefix.endsWith("/")) {
             prefix = prefix + "/";
         }
-        return prefix + storedName;
+        return prefix + UriUtils.encodePathSegment(storedName, StandardCharsets.UTF_8);
     }
 
     /** 公开下载页地址（hash 路由），skey 用于预选软件 */
@@ -464,23 +489,41 @@ public class VersionFileService {
         return p;
     }
 
-    private String buildStoredName(Path dir, String ver, String ext) {
-        String safeVer = ver == null ? "" : ver.trim().replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("_+", "_");
-        if (safeVer.length() > 40) {
-            safeVer = safeVer.substring(0, 40);
+    /** 确定性磁盘名：softId-版本号-安全文件名；同软件同版本重复上传得到同一个直链 */
+    private String buildStoredName(int softId, String ver, String origName) {
+        String safeVer = safeSegment(ver, 40, "ver");
+        String safeName = safeSegment(origName, 80, "file");
+        String name = softId + "-" + safeVer + "-" + safeName;
+        return name.length() > 160 ? name.substring(0, 160) : name;
+    }
+
+    /** 生成临时/备份文件用的随机后缀 */
+    private static String randomSuffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    /**
+     * 转成 URL 安全片段：只保留 A-Za-z0-9._-，连续下划线合并，去前导点，统一小写，限长。
+     * 原文件名仍以 orig_name 保存并通过 Content-Disposition 返回给用户。
+     */
+    private static String safeSegment(String value, int maxLen, String fallback) {
+        String s = value == null ? "" : value.trim().replace('\\', '/');
+        int idx = s.lastIndexOf('/');
+        if (idx >= 0) {
+            s = s.substring(idx + 1);
         }
-        if (safeVer.isEmpty()) {
-            safeVer = "ver";
+        s = s.replaceAll("[\\r\\n\\t]", "_");
+        s = s.replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("_+", "_");
+        while (s.startsWith(".")) {
+            s = s.substring(1);
         }
-        for (int i = 0; i < 5; i++) {
-            String rand = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-            String name = safeVer + "-" + rand + (ext.isEmpty() ? "" : "." + ext);
-            if (!Files.exists(dir.resolve(name))) {
-                return name;
-            }
+        if (s.isEmpty() || ".".equals(s) || "..".equals(s)) {
+            s = fallback;
         }
-        // 极小概率连续重名，退化为完整 UUID
-        return safeVer + "-" + UUID.randomUUID().toString().replace("-", "") + (ext.isEmpty() ? "" : "." + ext);
+        if (s.length() > maxLen) {
+            s = s.substring(0, maxLen);
+        }
+        return s.toLowerCase(Locale.ROOT);
     }
 
     private void deletePhysical(String storedName) {
@@ -495,6 +538,9 @@ public class VersionFileService {
     }
 
     private void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
         try {
             Files.deleteIfExists(path);
         } catch (IOException e) {
@@ -519,15 +565,6 @@ public class VersionFileService {
             n = n.substring(n.length() - 255);
         }
         return n;
-    }
-
-    private static String extractExt(String origName) {
-        int idx = origName.lastIndexOf('.');
-        if (idx <= 0 || idx >= origName.length() - 1) {
-            return "";
-        }
-        String ext = origName.substring(idx + 1).toLowerCase();
-        return ext.matches("[a-z0-9]{1,10}") ? ext : "";
     }
 
     private static MessageDigest sha256Digest() {
