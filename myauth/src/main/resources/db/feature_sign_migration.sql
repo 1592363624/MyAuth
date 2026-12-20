@@ -38,11 +38,23 @@ CREATE TABLE IF NOT EXISTS ma_soft_sign_key (
 --   "disabledModules": [],
 --   "features": {
 --     "boss_operations": {"minPoint": 100, "allowedUsers": [], "deniedUsers": []},
---     "webshop":         {"minPoint": 100, "allowedUsers": [], "deniedUsers": []},
+--     "webshop":         {"minPoint": 100, "allowedUsers": [], "deniedUsers": [],
+--                         "promotions": [
+--                           {"name": "圣诞节活动",
+--                            "start": "2026-12-24T00:00:00+08:00",
+--                            "end": "2026-12-26T23:59:59+08:00",
+--                            "minPoint": 0}
+--                         ]},
 --     "points_system":   {"minPoint": 0,   "allowedUsers": [], "deniedUsers": []},
 --     "cloud_pack":      {"minPoint": 0,   "allowedUsers": [], "deniedUsers": []}
 --   }
 -- }
+--
+-- 限时活动（promotions，可选）：签发票据时按服务器当前时间判断是否落在活动窗口内，
+-- 命中则临时改用活动 minPoint（0 = 活动期间免费），活动结束自动恢复功能自身的 minPoint，
+-- 不需要定时任务。start/end 推荐用带时区的 ISO-8601 格式；时间重叠时数组中靠后的活动优先；
+-- 功能自身 minPoint=-1（永久关闭）时，活动期间也会临时解除 disabledModules 中的禁用。
+-- 客户端票据 5 分钟刷新一次，活动开始/结束后最多 5 分钟生效。
 --
 -- 留空时服务端按 defaultVisible=true、所有功能 minPoint=0 处理（即全部放行），
 -- 便于先部署链路、再逐步填规则。

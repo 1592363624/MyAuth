@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -351,9 +352,11 @@ public class SoftApiController {
 
         // 实时点数：不用 obj_user.point（Redis 快照可能滞后于后台扣分/充值）
         int point = featureSignKeyService.getRealtimePoint(user.getId());
+        // 规则里的限时活动按同一个时间点判断，保证票据结论和展示点数一致
+        Instant now = Instant.now();
         List<String> disabledModules = new ArrayList<>();
         Map<String, Boolean> features = FeatureSignUtil.evaluateFeatures(
-                key.featureRules, user.getUser(), point, disabledModules);
+                key.featureRules, user.getUser(), point, disabledModules, now);
 
         // 功能项由每个软件自己在后台声明。一个功能项都没声明时不能签发票据：
         // 客户端遇到票据里没有的功能标识会按「未知功能」放行，
@@ -383,7 +386,7 @@ public class SoftApiController {
         retJson.put("kid", key.kid);
         retJson.put("features", features);
         // 解锁点数只用于客户端展示「还需 N 点」，不进签名 payload
-        retJson.put("requiredPoints", FeatureSignUtil.evaluateRequiredPoints(key.featureRules));
+        retJson.put("requiredPoints", FeatureSignUtil.evaluateRequiredPoints(key.featureRules, now));
         return Result.ok("功能票据签发成功", retJson);
     }
 

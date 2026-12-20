@@ -138,6 +138,7 @@
       width="960px"
       :visible="rulesVisible"
       :confirmLoading="rulesLoading"
+      :bodyStyle="{ maxHeight: '72vh', overflowY: 'auto' }"
       @ok="submitRules"
       @cancel="()=>{this.rulesVisible=false}"
     >
@@ -172,7 +173,7 @@
       <div style="margin-bottom: 8px">
         <a-button type="dashed" icon="plus" @click="addRow">添加功能项</a-button>
         <span style="margin-left: 10px; color: #999; font-size: 12px">
-          解锁点数：0 = 所有人可用，正数 = 需达到该赞助点数，-1 = 永久关闭
+          解锁点数：0 = 所有人可用，正数 = 需达到该赞助点数，-1 = 永久关闭（有生效中的限时活动时按活动点数）
         </span>
       </div>
 
@@ -227,8 +228,79 @@
           <a-tag v-if="disabledCount > 0" color="#f50">关闭 {{ disabledCount }} 项</a-tag>
         </div>
         <div style="color: #999; margin-top: 6px">
-          点数为 -1 的功能项会同时写入「全局禁用模块」，对所有账号生效。
+          点数为 -1 的功能项会同时写入「全局禁用模块」，对所有账号生效（若配置了生效中的限时活动，活动期间会自动解除该禁用）。
           没有列在这里的功能项等于免费开放（客户端拿不到该标识会按可见处理）。
+        </div>
+      </div>
+
+      <div style="margin-top: 16px">
+        <div style="margin-bottom: 8px">
+          <a-button type="dashed" icon="plus" @click="addPromotion">添加限时活动</a-button>
+          <span style="margin-left: 10px; color: #999; font-size: 12px">
+            到点自动生效、到点自动恢复，无需定时任务；活动点数 0 = 活动期间免费体验
+          </span>
+        </div>
+        <a-table
+          :columns="promotionColumns"
+          :rowKey="row => row._uid"
+          :dataSource="form.promotions"
+          :pagination="false"
+          :bordered="true"
+          :scroll="{ x: 870 }"
+          size="small"
+          :locale="{ emptyText: '还没有配置限时活动；不配置时始终按上面的解锁点数收费' }"
+        >
+          <span slot="promoKey" slot-scope="text, record">
+            <a-select
+              v-model="record.key"
+              placeholder="选择功能"
+              style="width: 100%"
+              @change="refreshRawText"
+            >
+              <a-select-option v-for="k in promotionKeyOptions" :key="k" :value="k">{{ k }}</a-select-option>
+            </a-select>
+          </span>
+          <span slot="promoName" slot-scope="text, record">
+            <a-input v-model="record.name" placeholder="如 圣诞节活动（可留空）" @change="refreshRawText" />
+          </span>
+          <span slot="promoStart" slot-scope="text, record">
+            <a-date-picker
+              v-model="record.start"
+              show-time
+              valueFormat="YYYY-MM-DD[T]HH:mm:ssZ"
+              placeholder="开始时间"
+              style="width: 100%"
+              @change="refreshRawText"
+            />
+          </span>
+          <span slot="promoEnd" slot-scope="text, record">
+            <a-date-picker
+              v-model="record.end"
+              show-time
+              valueFormat="YYYY-MM-DD[T]HH:mm:ssZ"
+              placeholder="结束时间"
+              style="width: 100%"
+              @change="refreshRawText"
+            />
+          </span>
+          <span slot="promoMinPoint" slot-scope="text, record">
+            <a-input-number
+              v-model="record.minPoint"
+              :min="-1"
+              :precision="0"
+              style="width: 100%"
+              @change="refreshRawText"
+            />
+          </span>
+          <span slot="promoAction" slot-scope="text, record">
+            <a-popconfirm title="确认删除这条活动？" @confirm="removePromotion(record)">
+              <a style="color: #f5222d">删除</a>
+            </a-popconfirm>
+          </span>
+        </a-table>
+        <div style="color: #999; font-size: 12px; margin-top: 6px; line-height: 1.8">
+          多条活动时间重叠时，以列表中靠后的那条为准。活动时间按浏览器时区写入（带时区偏移），服务端按绝对时间判断。
+          客户端票据 5 分钟刷新一次，活动开始/结束后最多 5 分钟生效。
         </div>
       </div>
 
@@ -248,6 +320,8 @@
 </template>
 
 <script>
+import moment from 'moment'
+
 const columns = [
   { title: '密钥ID (kid)', align: 'center', dataIndex: 'kid', width: 170, scopedSlots: { customRender: 'kid' } },
   { title: '公钥（填入客户端 hardcoded.go）', align: 'center', dataIndex: 'publicKey', width: 320, scopedSlots: { customRender: 'publicKey' } },
@@ -264,6 +338,15 @@ const ruleColumns = [
   { title: '白名单账号', align: 'center', dataIndex: 'allowedUsers', width: 175, scopedSlots: { customRender: 'allowedUsers' } },
   { title: '黑名单账号', align: 'center', dataIndex: 'deniedUsers', width: 175, scopedSlots: { customRender: 'deniedUsers' } },
   { title: '操作', align: 'center', dataIndex: 'action', fixed: 'right', width: 80, className: 'table-action-col', scopedSlots: { customRender: 'action' } }
+]
+
+const promotionColumns = [
+  { title: '功能', align: 'center', dataIndex: 'key', width: 140, scopedSlots: { customRender: 'promoKey' } },
+  { title: '活动名称', align: 'left', dataIndex: 'name', width: 140, scopedSlots: { customRender: 'promoName' } },
+  { title: '开始时间', align: 'center', dataIndex: 'start', width: 200, scopedSlots: { customRender: 'promoStart' } },
+  { title: '结束时间', align: 'center', dataIndex: 'end', width: 200, scopedSlots: { customRender: 'promoEnd' } },
+  { title: '活动点数', align: 'center', dataIndex: 'minPoint', width: 90, scopedSlots: { customRender: 'promoMinPoint' } },
+  { title: '操作', align: 'center', dataIndex: 'action', fixed: 'right', width: 70, className: 'table-action-col', scopedSlots: { customRender: 'promoAction' } }
 ]
 
 // 功能标识会拼进服务端签名的 canonical 字符串，含分隔符会破坏解析，前后端用同一套校验
@@ -290,6 +373,23 @@ function splitList (s) {
     .filter(x => x.length > 0)
 }
 
+// 规则里的时间可能是带时区 ISO 字符串、本地时间字符串或 Unix 秒/毫秒时间戳
+function toMoment (v) {
+  if (v === null || v === undefined || v === '') {
+    return null
+  }
+  if (typeof v === 'number') {
+    return moment(v > 100000000000 ? v : v * 1000)
+  }
+  return moment(String(v))
+}
+
+// 统一转成日期组件 valueFormat 能解析的带时区字符串
+function ruleTimeToText (v) {
+  const m = toMoment(v)
+  return m && m.isValid() ? m.format('YYYY-MM-DD[T]HH:mm:ssZ') : null
+}
+
 export default {
   data () {
     return {
@@ -300,6 +400,7 @@ export default {
       keys: [],
       columns,
       ruleColumns,
+      promotionColumns,
       rulesVisible: false,
       rulesLoading: false,
       rulesText: '',
@@ -307,7 +408,8 @@ export default {
       form: {
         defaultVisible: true,
         supportText: '',
-        rows: []
+        rows: [],
+        promotions: []
       },
       formDirty: false
     }
@@ -322,6 +424,21 @@ export default {
     },
     disabledCount () {
       return this.form.rows.filter(r => this.rowMinPoint(r) < 0).length
+    },
+    // 活动可选的功能标识：已配置的功能项 + 历史活动里引用过的（便于发现失效引用）
+    promotionKeyOptions () {
+      const keys = []
+      const seen = {}
+      const add = k => {
+        const key = (k || '').trim()
+        if (key && !seen[key]) {
+          seen[key] = true
+          keys.push(key)
+        }
+      }
+      this.form.rows.forEach(r => add(r.key))
+      this.form.promotions.forEach(p => add(p.key))
+      return keys
     }
   },
   methods: {
@@ -453,10 +570,27 @@ export default {
           deniedUsers: (rule.deniedUsers || []).join(',')
         }
       })
+      // 限时活动挂在各功能规则的 promotions 里，摊平成一张表方便统一维护
+      const promotions = []
+      Object.keys(features).forEach(k => {
+        const rule = features[k] || {}
+        const list = Array.isArray(rule.promotions) ? rule.promotions : []
+        list.forEach(p => {
+          promotions.push({
+            _uid: ++rowUidSeed,
+            key: k,
+            name: p && p.name ? String(p.name) : '',
+            start: p ? ruleTimeToText(p.start) : null,
+            end: p ? ruleTimeToText(p.end) : null,
+            minPoint: p && typeof p.minPoint === 'number' ? p.minPoint : 0
+          })
+        })
+      })
       this.form = {
         defaultVisible: root.defaultVisible !== false,
         supportText: root.supportText || '',
-        rows
+        rows,
+        promotions
       }
       this.formDirty = false
       return true
@@ -479,10 +613,49 @@ export default {
       }
       this.refreshRawText()
     },
+    addPromotion () {
+      const firstKey = this.form.rows.length > 0 ? (this.form.rows[0].key || '').trim() : ''
+      this.form.promotions.push({
+        _uid: ++rowUidSeed,
+        key: firstKey,
+        name: '',
+        start: null,
+        end: null,
+        minPoint: 0
+      })
+      this.refreshRawText()
+    },
+    removePromotion (record) {
+      const idx = this.form.promotions.indexOf(record)
+      if (idx >= 0) {
+        this.form.promotions.splice(idx, 1)
+      }
+      this.refreshRawText()
+    },
     // 表单 -> JSON 原文
     composeRulesFromForm () {
       const features = {}
       const disabledModules = []
+      // 先按功能标识归并活动，再写进对应功能的 rule.promotions
+      const promotionsByKey = {}
+      this.form.promotions.forEach(p => {
+        const key = (p.key || '').trim()
+        if (!key) {
+          return
+        }
+        if (!promotionsByKey[key]) {
+          promotionsByKey[key] = []
+        }
+        const promo = {
+          start: p.start,
+          end: p.end,
+          minPoint: typeof p.minPoint === 'number' ? p.minPoint : 0
+        }
+        if (p.name && p.name.trim()) {
+          promo.name = p.name.trim()
+        }
+        promotionsByKey[key].push(promo)
+      })
       this.form.rows.forEach(row => {
         const key = (row.key || '').trim()
         if (!key) {
@@ -496,6 +669,9 @@ export default {
         }
         if (row.label && row.label.trim()) {
           rule.label = row.label.trim()
+        }
+        if (promotionsByKey[key]) {
+          rule.promotions = promotionsByKey[key]
         }
         features[key] = rule
         if (minPoint < 0) {
@@ -539,6 +715,69 @@ export default {
       }
       return true
     },
+    // 校验即将提交的 JSON 里的限时活动，也覆盖了直接在高级区改原文的情况
+    validatePromotions (parsed) {
+      const features = parsed && parsed.features && typeof parsed.features === 'object' ? parsed.features : {}
+      // 表单模式下（未手改原文）检查活动引用的功能是否还存在，避免改功能标识后活动被静默丢弃
+      if (!this.formDirty) {
+        const validKeys = {}
+        Object.keys(features).forEach(k => { validKeys[k] = true })
+        for (let i = 0; i < this.form.promotions.length; i++) {
+          const key = (this.form.promotions[i].key || '').trim()
+          if (!key) {
+            this.$message.error(`第 ${i + 1} 条限时活动还没有选择功能`)
+            return false
+          }
+          if (!validKeys[key]) {
+            this.$message.error(`第 ${i + 1} 条限时活动引用的功能「${key}」不存在，请检查功能标识是否被修改`)
+            return false
+          }
+        }
+      }
+      const keys = Object.keys(features)
+      for (let k = 0; k < keys.length; k++) {
+        const feature = keys[k]
+        const rule = features[feature] || {}
+        const list = rule.promotions
+        if (!list) {
+          continue
+        }
+        if (!Array.isArray(list)) {
+          this.$message.error(`功能「${feature}」的 promotions 必须是数组`)
+          return false
+        }
+        if (list.length > 20) {
+          this.$message.error(`功能「${feature}」的限时活动不能超过 20 条`)
+          return false
+        }
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i] || {}
+          const start = toMoment(p.start)
+          const end = toMoment(p.end)
+          if (!start || !start.isValid() || !end || !end.isValid()) {
+            this.$message.error(`功能「${feature}」的第 ${i + 1} 条限时活动时间格式不正确`)
+            return false
+          }
+          if (start.isAfter(end)) {
+            this.$message.error(`功能「${feature}」的第 ${i + 1} 条限时活动开始时间不能晚于结束时间`)
+            return false
+          }
+          if (typeof p.minPoint !== 'number') {
+            this.$message.error(`功能「${feature}」的第 ${i + 1} 条限时活动点数必须是数字`)
+            return false
+          }
+          if (p.minPoint < -1) {
+            this.$message.error(`功能「${feature}」的第 ${i + 1} 条限时活动点数不能小于 -1`)
+            return false
+          }
+          if (p.name && String(p.name).length > 40) {
+            this.$message.error(`功能「${feature}」的第 ${i + 1} 条限时活动名称不能超过 40 个字符`)
+            return false
+          }
+        }
+      }
+      return true
+    },
     submitRules () {
       // 表单改动会实时回写到 rulesText，高级区直接改原文时 rulesText 就是提交内容
       let parsed
@@ -548,7 +787,7 @@ export default {
         this.$message.error('规则不是合法 JSON：' + e.message)
         return
       }
-      if (!this.validateForm()) {
+      if (!this.validateForm() || !this.validatePromotions(parsed)) {
         return
       }
       if (!parsed.features || Object.keys(parsed.features).length === 0) {
