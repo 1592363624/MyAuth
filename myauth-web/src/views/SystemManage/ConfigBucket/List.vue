@@ -1,9 +1,10 @@
 <template>
   <a-card :bordered="false">
     <div class="table-operator" style="margin-bottom:15px">
-      <a-button type="primary" icon="plus" @click="openCreate">新建配置桶</a-button>
-      <a-button icon="redo" style="margin-left:8px" @click="getDataList">刷新</a-button>
-      <span style="margin-left:12px;color:#8c8c8c">管理员创建配置桶并分配给账号，成员按权限编辑内容，软件通过公开 Key 读取或读写</span>
+      <a-button v-if="isSuperAdmin" type="primary" icon="plus" @click="openCreate">新建配置桶</a-button>
+      <a-button icon="redo" :style="{ marginLeft: isSuperAdmin ? '8px' : '0' }" @click="getDataList">刷新</a-button>
+      <span style="margin-left:12px;color:#8c8c8c" v-if="isSuperAdmin">管理员创建配置桶并分配给账号，成员按权限编辑内容，软件通过公开 Key 读取或读写</span>
+      <span style="margin-left:12px;color:#8c8c8c" v-else>仅展示分配给你的配置桶，按成员权限查看或编辑</span>
     </div>
 
     <div class="table-page-search-wrapper">
@@ -48,12 +49,14 @@
       <span slot="time" slot-scope="text">{{ formatTime(text) }}</span>
       <span slot="action" slot-scope="text, row">
         <a @click="openDetail(row)">管理</a>
-        <a-divider type="vertical" />
-        <a @click="openEdit(row)">编辑</a>
-        <a-divider type="vertical" />
-        <a-popconfirm title="删除桶会同时移除成员和 Key，确认？" @confirm="deleteBucket(row)">
-          <a>删除</a>
-        </a-popconfirm>
+        <template v-if="isSuperAdmin">
+          <a-divider type="vertical" />
+          <a @click="openEdit(row)">编辑</a>
+          <a-divider type="vertical" />
+          <a-popconfirm title="删除桶会同时移除成员和 Key，确认？" @confirm="deleteBucket(row)">
+            <a>删除</a>
+          </a-popconfirm>
+        </template>
       </span>
     </a-table>
 
@@ -96,8 +99,9 @@
     >
       <a-tabs v-model="detailTab" @change="loadDetailTab">
         <a-tab-pane key="content" tab="配置内容">
-          <a-textarea v-model="detail.content" :rows="16" />
-          <a-button type="primary" style="margin-top:12px" :loading="detailLoading" @click="saveDetailContent">保存内容</a-button>
+          <a-alert v-if="detailPermission === 1" type="info" show-icon message="你对该配置桶只有只读权限" style="margin-bottom:10px" />
+          <a-textarea v-model="detail.content" :rows="16" :disabled="!canEditContent" />
+          <a-button v-if="canEditContent" type="primary" style="margin-top:12px" :loading="detailLoading" @click="saveDetailContent">保存内容</a-button>
         </a-tab-pane>
         <a-tab-pane key="members" tab="成员分配">
           <a-table
@@ -116,50 +120,55 @@
               <a-tag v-else color="red">已移除</a-tag>
             </span>
             <span slot="action" slot-scope="text, row">
-              <a-popconfirm v-if="row.status === 1" title="确认移除？" @confirm="removeMember(row)"><a>移除</a></a-popconfirm>
+              <template v-if="canManage">
+                <a-popconfirm v-if="row.status === 1" title="确认移除？" @confirm="removeMember(row)"><a>移除</a></a-popconfirm>
+                <span v-else>-</span>
+              </template>
               <span v-else>-</span>
             </span>
           </a-table>
-          <a-divider orientation="left">添加成员</a-divider>
-          <a-form layout="inline">
-            <a-form-item>
-              <a-select v-model="memberForm.accountType" style="width:130px" @change="onAccountTypeChange">
-                <a-select-option value="site">网站账号</a-select-option>
-                <a-select-option value="admin">管理员账号</a-select-option>
-                <a-select-option value="soft">软件账号</a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item>
-              <a-select
-                v-model="memberForm.accountKey"
-                showSearch
-                :filterOption="false"
-                :loading="candidateLoading"
-                placeholder="搜索账号"
-                style="width:260px"
-                @search="onCandidateSearch"
-                @change="onAccountChange"
-              >
-                <a-select-option v-for="item in candidateOptions" :key="candidateKey(item)" :value="candidateKey(item)">
-                  {{ candidateLabel(item) }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item v-if="memberForm.accountType === 'soft'">
-              <a-input v-model="memberForm.userAccount" placeholder="软件账号" style="width:150px" />
-            </a-form-item>
-            <a-form-item>
-              <a-select v-model="memberForm.permission" style="width:130px">
-                <a-select-option :value="1">只读</a-select-option>
-                <a-select-option :value="2">可编辑</a-select-option>
-                <a-select-option :value="3">可管理</a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item><a-button type="primary" @click="addMember">添加</a-button></a-form-item>
-          </a-form>
+          <template v-if="canManage">
+            <a-divider orientation="left">添加成员</a-divider>
+            <a-form layout="inline">
+              <a-form-item>
+                <a-select v-model="memberForm.accountType" style="width:130px" @change="onAccountTypeChange">
+                  <a-select-option value="site">网站账号</a-select-option>
+                  <a-select-option value="admin">管理员账号</a-select-option>
+                  <a-select-option value="soft">软件账号</a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item>
+                <a-select
+                  v-model="memberForm.accountKey"
+                  showSearch
+                  :filterOption="false"
+                  :loading="candidateLoading"
+                  placeholder="搜索账号"
+                  style="width:260px"
+                  @search="onCandidateSearch"
+                  @change="onAccountChange"
+                >
+                  <a-select-option v-for="item in candidateOptions" :key="candidateKey(item)" :value="candidateKey(item)">
+                    {{ candidateLabel(item) }}
+                  </a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item v-if="memberForm.accountType === 'soft'">
+                <a-input v-model="memberForm.userAccount" placeholder="软件账号" style="width:150px" />
+              </a-form-item>
+              <a-form-item>
+                <a-select v-model="memberForm.permission" style="width:130px">
+                  <a-select-option :value="1">只读</a-select-option>
+                  <a-select-option :value="2">可编辑</a-select-option>
+                  <a-select-option :value="3">可管理</a-select-option>
+                </a-select>
+              </a-form-item>
+              <a-form-item><a-button type="primary" @click="addMember">添加</a-button></a-form-item>
+            </a-form>
+          </template>
         </a-tab-pane>
         <a-tab-pane key="keys" tab="配置 Key">
-          <a-form layout="inline" style="margin-bottom:12px">
+          <a-form v-if="canManage" layout="inline" style="margin-bottom:12px">
             <a-form-item><a-input v-model="keyForm.name" placeholder="备注名称" style="width:200px" /></a-form-item>
             <a-form-item>
               <a-select v-model="keyForm.expireTime" style="width:140px">
@@ -194,10 +203,11 @@
               <a-button type="link" size="small" :disabled="row.status !== 1" @click="copy(row.config_key)">复制 Key</a-button>
               <a-button type="link" size="small" :disabled="row.status !== 1" @click="copy(readUrl(row.config_key))">复制读取地址</a-button>
               <a-button v-if="row.can_write === 1" type="link" size="small" :disabled="row.status !== 1" @click="copy(writeUrl(row.config_key))">复制写入地址</a-button>
-              <a-popconfirm v-if="row.status === 1" title="确认撤销？" @confirm="revokeKey(row)">
+              <a-popconfirm v-if="row.status === 1 && canManage" title="确认撤销？" @confirm="revokeKey(row)">
                 <a-button type="danger" size="small">撤销</a-button>
               </a-popconfirm>
-              <a-tag v-else color="red">已撤销</a-tag>
+              <a-tag v-else-if="row.status !== 1" color="red">已撤销</a-tag>
+              <a-tag v-else color="green">有效</a-tag>
             </span>
           </a-table>
           <pre class="bucket-code">GET  /myauth/bucket/public?key=你的Key
@@ -258,6 +268,7 @@ export default {
   name: 'ConfigBucketManage',
   data () {
     return {
+      isSuperAdmin: false,
       data: [],
       columns,
       memberColumns,
@@ -287,6 +298,16 @@ export default {
     }
   },
   computed: {
+    detailPermission () {
+      if (this.isSuperAdmin) return 3
+      return Number((this.detail && this.detail.myPermission) || 0)
+    },
+    canEditContent () {
+      return this.detailPermission >= 2
+    },
+    canManage () {
+      return this.detailPermission >= 3
+    },
     candidateOptions () {
       const list = this.candidates
       const selected = this.selectedCandidate
@@ -316,6 +337,7 @@ export default {
         this.loading = false
         if (res && res.success) {
           const result = res.result || {}
+          this.isSuperAdmin = !!result.superAdmin
           this.data = result.records || []
           this.pagination = Object.assign({}, this.pagination, { total: result.total || 0 })
         } else {
@@ -399,7 +421,7 @@ export default {
       if (!this.detail.id) return
       if (this.detailTab === 'members') {
         this.loadMembers()
-        this.loadCandidates('')
+        if (this.canManage) this.loadCandidates('')
       } else if (this.detailTab === 'keys') {
         this.loadKeys()
       } else if (this.detailTab === 'logs') {
@@ -434,6 +456,7 @@ export default {
       const seq = ++this.candidateSeq
       this.candidateLoading = true
       this.post('accounts', {
+        bucketId: this.detail.id,
         type: this.memberForm.accountType,
         keyword: this.candidateKeyword || '',
         limit: 50

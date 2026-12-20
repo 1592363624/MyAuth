@@ -1,5 +1,6 @@
 package cn.daenx.myauth.configbucket;
 
+import cn.daenx.myauth.main.entity.Admin;
 import com.alibaba.fastjson.JSON;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -315,30 +316,76 @@ public class BucketService {
     // 管理员：桶
     // ------------------------------------------------------------------
 
-    public Map<String, Object> adminListBuckets(String name, Integer status, int pageIndex, int pageSize) {
-        StringBuilder where = new StringBuilder(" WHERE 1=1");
+    /** 是否超级管理员角色（ma_role.from_soft_id = 0），超级管理员可管理全部桶 */
+    public boolean isSuperAdmin(Admin admin) {
+        if (admin == null || admin.getRole() == null) {
+            return false;
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT from_soft_id FROM ma_role WHERE id = ?", admin.getRole());
+        return !rows.isEmpty() && "0".equals(str(rows.get(0).get("from_soft_id")).trim());
+    }
+
+    /** 把后台管理员包装为配置桶成员身份（account_type=admin，site_user_id=ma_admin.id） */
+    public BucketPrincipal adminPrincipal(Admin admin) {
+        BucketPrincipal principal = new BucketPrincipal();
+        principal.setAccountType(BucketPrincipal.TYPE_ADMIN);
+        principal.setSiteUserId(admin == null || admin.getId() == null ? 0 : admin.getId());
+        principal.setUsername(admin == null ? "" : str(admin.getUser()));
+        return principal;
+    }
+
+    /**
+     * 后台配置桶列表：
+     * 超级管理员可见全部桶；普通管理员只可见分配给自己的桶（按成员权限控制可编辑/可管理）。
+     */
+    public Map<String, Object> adminListBuckets(Admin admin, String name, Integer status, int pageIndex, int pageSize) {
+        boolean superAdmin = isSuperAdmin(admin);
+        String from;
+        String selectExtra;
         List<Object> args = new ArrayList<>();
+        if (superAdmin) {
+            from = " FROM ma_config_bucket b";
+            selectExtra = ", 3 AS my_permission";
+        } else {
+            from = " FROM ma_config_bucket b JOIN ma_config_bucket_member m ON m.bucket_id = b.id " +
+                    "AND m.account_type = 'admin' AND m.site_user_id = ? AND m.status = 1";
+            args.add(admin == null || admin.getId() == null ? 0 : admin.getId());
+            selectExtra = ", m.permission AS my_permission";
+        }
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
         if (name != null && !name.trim().isEmpty()) {
-            where.append(" AND name LIKE ?");
+            where.append(" AND b.name LIKE ?");
             args.add("%" + name.trim() + "%");
         }
         if (status != null) {
-            where.append(" AND status = ?");
+            where.append(" AND b.status = ?");
             args.add(status);
         }
-        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ma_config_bucket" + where,
+        Long total = jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT b.id)" + from + where,
                 Long.class, args.toArray());
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(pageSize);
         pageArgs.add(Math.max(0, pageIndex - 1) * pageSize);
         List<Map<String, Object>> records = jdbcTemplate.queryForList(
-                "SELECT id, name, content_type, description, status, created_by, add_time, upd_time, " +
-                        "CHAR_LENGTH(content) AS content_length FROM ma_config_bucket" + where +
-                        " ORDER BY upd_time DESC, id DESC LIMIT ? OFFSET ?", pageArgs.toArray());
+                "SELECT b.id, b.name, b.content_type, b.description, b.status, b.created_by, b.add_time, b.upd_time, " +
+                        "CHAR_LENGTH(b.content) AS content_length" + selectExtra + from + where +
+                        " ORDER BY b.upd_time DESC, b.id DESC LIMIT ? OFFSET ?", pageArgs.toArray());
         Map<String, Object> result = new HashMap<>();
         result.put("records", records);
         result.put("total", total == null ? 0 : total);
+        result.put("superAdmin", superAdmin);
         return result;
+    }
+
+    /** 后台查看桶详情：超级管理员返回全部，普通管理员按成员权限校验并返回 myPermission */
+    public Map<String, Object> adminViewBucket(Admin admin, int id) {
+        if (isSuperAdmin(admin)) {
+            Map<String, Object> bucket = adminGetBucket(id);
+            bucket.put("myPermission", 3);
+            return bucket;
+        }
+        return requireBucket(adminPrincipal(admin), id, 1);
     }
 
     public Map<String, Object> adminGetBucket(int id) {
