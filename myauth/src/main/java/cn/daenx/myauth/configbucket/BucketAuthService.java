@@ -18,9 +18,10 @@ import java.util.UUID;
 /**
  * 配置桶身份认证。
  *
- * 支持两类账号，登录后统一签发 cb_ 会话 token：
+ * 支持三类账号，登录后统一签发 cb_ 会话 token：
  * 1. 网站账号：ma_site_user，用户名 + 密码（与软件无关）；
- * 2. 软件账号：skey + 账号 + 密码/卡密，复用既有 ma_user 体系。
+ * 2. 管理员账号：ma_admin，用户名 + 密码，仅进入配置桶，权限按桶成员分配；
+ * 3. 软件账号：skey + 账号 + 密码/卡密，复用既有 ma_user 体系。
  *
  * @author Shell
  */
@@ -112,6 +113,41 @@ public class BucketAuthService {
     }
 
     // ------------------------------------------------------------------
+    // 管理员账号
+    // ------------------------------------------------------------------
+
+    /** 管理员账号登录配置桶（权限按桶成员分配，不继承后台管理员权限），签发配置桶会话 token */
+    public Map<String, Object> loginAdmin(String username, String pass, HttpServletRequest request) {
+        if (!settings.isEnabled()) {
+            throw BucketException.forbidden("配置桶模块已关闭");
+        }
+        if (username == null || username.trim().isEmpty() || pass == null || pass.isEmpty()) {
+            throw BucketException.badRequest("账号和密码不能为空");
+        }
+        guard.checkLoginRate(request);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, user, pass, status FROM ma_admin WHERE user = ?", username.trim());
+        if (rows.isEmpty()) {
+            throw BucketException.unauthorized("账号不存在");
+        }
+        Map<String, Object> row = rows.get(0);
+        if (!str(row.get("pass")).equals(pass)) {
+            throw BucketException.unauthorized("密码错误");
+        }
+        if (toInt(row.get("status"), 1) == 0) {
+            throw BucketException.forbidden("账号已被禁用");
+        }
+
+        BucketPrincipal principal = new BucketPrincipal();
+        principal.setAccountType(BucketPrincipal.TYPE_ADMIN);
+        principal.setSiteUserId(toInt(row.get("id"), 0));
+        principal.setUsername(str(row.get("user")));
+        principal.setIp(IpUtil.getIpAddr(request));
+        guard.log(0, principal.getAccountType(), principal.accountKey(), "login", request, "管理员账号登录配置桶");
+        return issueToken(principal);
+    }
+
+    // ------------------------------------------------------------------
     // 软件账号
     // ------------------------------------------------------------------
 
@@ -197,6 +233,12 @@ public class BucketAuthService {
         if (BucketPrincipal.TYPE_SITE.equals(principal.getAccountType())) {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT status FROM ma_site_user WHERE id = ?", principal.getSiteUserId());
+            if (rows.isEmpty() || toInt(rows.get(0).get("status"), 1) == 0) {
+                throw BucketException.forbidden("账号不存在或已被禁用");
+            }
+        } else if (BucketPrincipal.TYPE_ADMIN.equals(principal.getAccountType())) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT status FROM ma_admin WHERE id = ?", principal.getSiteUserId());
             if (rows.isEmpty() || toInt(rows.get(0).get("status"), 1) == 0) {
                 throw BucketException.forbidden("账号不存在或已被禁用");
             }

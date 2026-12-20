@@ -68,11 +68,12 @@
             <a-radio-group v-model="userAccountType" buttonStyle="solid" style="margin-bottom:18px">
               <a-radio-button value="site">网站账号</a-radio-button>
               <a-radio-button value="soft">软件账号</a-radio-button>
+              <a-radio-button value="admin">管理员账号</a-radio-button>
             </a-radio-group>
-            <a-form-item v-if="userAccountType === 'site'">
+            <a-form-item v-if="userAccountType !== 'soft'">
               <a-input
                 size="large"
-                placeholder="请输入网站账号"
+                :placeholder="userAccountType === 'admin' ? '请输入管理员账号' : '请输入网站账号'"
                 v-model="userForm.username"
               >
                 <a-icon slot="prefix" type="user" :style="{ color: 'rgba(0,0,0,.25)' }" />
@@ -108,7 +109,7 @@
                 />
               </a-input>
             </a-form-item>
-            <a-form-item v-if="userAccountType === 'site'">
+            <a-form-item v-if="userAccountType !== 'soft'">
               <a-input-password
                 size="large"
                 placeholder="请输入密码"
@@ -153,12 +154,13 @@
                 @click="handleUserLogin"
               >登录并管理配置桶</a-button>
               <a-button
+                v-if="userAccountType !== 'admin'"
                 size="large"
                 class="login-button"
                 @click="userAccountType === 'site' ? (siteRegVisible = true) : hanldleRegist()"
               >注册账号</a-button>
             </a-form-item>
-            <p class="user-login-tip">用户账号登录后只进入自己的配置桶，不会进入后台管理；网站账号无需关联软件。</p>
+            <p class="user-login-tip">用户账号登录后只进入自己的配置桶，不会进入后台管理；网站账号无需关联软件；管理员账号使用后台管理员账号密码登录。</p>
           </a-tab-pane>
         </a-tabs>
 
@@ -359,7 +361,7 @@ export default {
     },
     handleUserLogin () {
       const form = this.userForm
-      let url = '/bucket/login/site'
+      let url = this.userAccountType === 'admin' ? '/bucket/login/admin' : '/bucket/login/site'
       let body = { username: form.username, pass: form.pass }
       if (this.userAccountType === 'soft') {
         if (!form.skey || !form.user) {

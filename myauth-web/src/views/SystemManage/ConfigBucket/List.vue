@@ -108,7 +108,7 @@
             size="small"
             bordered>
             <span slot="account" slot-scope="text, row">
-              {{ row.account_type === 'site' ? (row.site_nickname || row.site_username || ('网站账号#' + row.site_user_id)) : (row.soft_name + ' / ' + row.user_account) }}
+              {{ memberAccountLabel(row) }}
             </span>
             <span slot="perm" slot-scope="text">{{ permissionName(text) }}</span>
             <span slot="status" slot-scope="text">
@@ -123,8 +123,9 @@
           <a-divider orientation="left">添加成员</a-divider>
           <a-form layout="inline">
             <a-form-item>
-              <a-select v-model="memberForm.accountType" style="width:130px" @change="memberForm.accountKey = undefined">
+              <a-select v-model="memberForm.accountType" style="width:130px" @change="onAccountTypeChange">
                 <a-select-option value="site">网站账号</a-select-option>
+                <a-select-option value="admin">管理员账号</a-select-option>
                 <a-select-option value="soft">软件账号</a-select-option>
               </a-select>
             </a-form-item>
@@ -132,12 +133,14 @@
               <a-select
                 v-model="memberForm.accountKey"
                 showSearch
-                :filterOption="filterOption"
+                :filterOption="false"
+                :loading="candidateLoading"
                 placeholder="搜索账号"
                 style="width:260px"
+                @search="onCandidateSearch"
                 @change="onAccountChange"
               >
-                <a-select-option v-for="item in candidates" :key="candidateKey(item)" :value="candidateKey(item)">
+                <a-select-option v-for="item in candidateOptions" :key="candidateKey(item)" :value="candidateKey(item)">
                   {{ candidateLabel(item) }}
                 </a-select-option>
               </a-select>
@@ -274,12 +277,29 @@ export default {
       keys: [],
       logs: [],
       candidates: [],
+      candidateLoading: false,
+      candidateKeyword: '',
+      candidateSearchTimer: null,
+      candidateSeq: 0,
+      selectedCandidate: null,
       memberForm: { accountType: 'site', accountKey: undefined, siteUserId: 0, fromSoftId: 0, userAccount: '', permission: 1 },
       keyForm: { name: '', expireTime: -1, permission: 1 }
     }
   },
+  computed: {
+    candidateOptions () {
+      const list = this.candidates
+      const selected = this.selectedCandidate
+      if (!selected) return list
+      const selectedKey = this.candidateKey(selected)
+      return list.some(item => this.candidateKey(item) === selectedKey) ? list : [selected].concat(list)
+    }
+  },
   mounted () {
     this.getDataList()
+  },
+  beforeDestroy () {
+    if (this.candidateSearchTimer) clearTimeout(this.candidateSearchTimer)
   },
   methods: {
     post (url, data) {
@@ -360,6 +380,17 @@ export default {
           this.detail = res.result
           this.detailTab = 'content'
           this.detailVisible = true
+          this.memberForm.accountKey = undefined
+          this.memberForm.siteUserId = 0
+          this.memberForm.fromSoftId = 0
+          this.memberForm.userAccount = ''
+          this.selectedCandidate = null
+          this.candidateKeyword = ''
+          this.candidates = []
+          if (this.candidateSearchTimer) {
+            clearTimeout(this.candidateSearchTimer)
+            this.candidateSearchTimer = null
+          }
           this.loadDetailTab()
         }
       })
@@ -368,7 +399,7 @@ export default {
       if (!this.detail.id) return
       if (this.detailTab === 'members') {
         this.loadMembers()
-        this.loadCandidates()
+        this.loadCandidates('')
       } else if (this.detailTab === 'keys') {
         this.loadKeys()
       } else if (this.detailTab === 'logs') {
@@ -398,23 +429,64 @@ export default {
         if (res && res.success) this.members = res.result || []
       })
     },
-    loadCandidates () {
-      this.post('accounts', { type: this.memberForm.accountType, keyword: '', limit: 50 }).then(res => {
+    loadCandidates (keyword) {
+      if (keyword !== undefined) this.candidateKeyword = keyword
+      const seq = ++this.candidateSeq
+      this.candidateLoading = true
+      this.post('accounts', {
+        type: this.memberForm.accountType,
+        keyword: this.candidateKeyword || '',
+        limit: 50
+      }).then(res => {
+        if (seq !== this.candidateSeq) return
+        this.candidateLoading = false
         if (res && res.success) this.candidates = res.result.records || []
+      }).catch(() => {
+        if (seq === this.candidateSeq) this.candidateLoading = false
       })
     },
+    onAccountTypeChange () {
+      this.memberForm.accountKey = undefined
+      this.memberForm.siteUserId = 0
+      this.memberForm.fromSoftId = 0
+      this.memberForm.userAccount = ''
+      this.selectedCandidate = null
+      this.candidates = []
+      this.candidateKeyword = ''
+      if (this.candidateSearchTimer) {
+        clearTimeout(this.candidateSearchTimer)
+        this.candidateSearchTimer = null
+      }
+      this.loadCandidates('')
+    },
+    onCandidateSearch (keyword) {
+      if (this.candidateSearchTimer) clearTimeout(this.candidateSearchTimer)
+      this.candidateSearchTimer = setTimeout(() => {
+        this.candidateSearchTimer = null
+        this.loadCandidates(keyword)
+      }, 300)
+    },
     candidateKey (item) {
-      return this.memberForm.accountType === 'site' ? String(item.site_user_id) : item.from_soft_id + ':' + item.user
+      return this.memberForm.accountType === 'soft' ? item.from_soft_id + ':' + item.user : String(item.site_user_id)
     },
     candidateLabel (item) {
-      return this.memberForm.accountType === 'site'
-        ? (item.nickname || item.username)
-        : (item.soft_name + ' / ' + item.user)
+      if (this.memberForm.accountType === 'site') return item.nickname || item.username
+      if (this.memberForm.accountType === 'admin') {
+        return '管理员 / ' + item.user + (item.qq ? '（QQ：' + item.qq + '）' : '')
+      }
+      return (item.soft_name || '未知软件') + ' / ' + item.user
     },
-    filterOption (input, option) {
-      return option.componentOptions.children[0].text.toLowerCase().indexOf(input.toLowerCase()) >= 0
+    memberAccountLabel (row) {
+      if (row.account_type === 'site') {
+        return row.site_nickname || row.site_username || ('网站账号#' + row.site_user_id)
+      }
+      if (row.account_type === 'admin') {
+        return '管理员 / ' + (row.admin_user || ('管理员#' + row.site_user_id))
+      }
+      return (row.soft_name || '未知软件') + ' / ' + row.user_account
     },
     onAccountChange (value) {
+      this.selectedCandidate = this.candidates.find(item => this.candidateKey(item) === value) || null
       if (this.memberForm.accountType === 'soft') {
         const parts = String(value).split(':')
         this.memberForm.fromSoftId = Number(parts[0])
@@ -424,19 +496,23 @@ export default {
       }
     },
     addMember () {
+      const isSoft = this.memberForm.accountType === 'soft'
       const body = {
         bucketId: this.detail.id,
         accountType: this.memberForm.accountType,
         permission: this.memberForm.permission,
-        siteUserId: this.memberForm.accountType === 'site' ? this.memberForm.siteUserId : 0,
-        fromSoftId: this.memberForm.accountType === 'soft' ? this.memberForm.fromSoftId : 0,
-        userAccount: this.memberForm.accountType === 'soft' ? this.memberForm.userAccount : ''
+        siteUserId: isSoft ? 0 : this.memberForm.siteUserId,
+        fromSoftId: isSoft ? this.memberForm.fromSoftId : 0,
+        userAccount: isSoft ? this.memberForm.userAccount : ''
       }
       this.post('member/add', body).then(res => {
         if (res && res.success) {
           this.$message.success('添加成功')
           this.memberForm.accountKey = undefined
+          this.memberForm.siteUserId = 0
+          this.memberForm.fromSoftId = 0
           this.memberForm.userAccount = ''
+          this.selectedCandidate = null
           this.loadMembers()
         } else {
           this.$message.error((res && res.msg) || '添加失败')

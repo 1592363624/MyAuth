@@ -41,7 +41,7 @@ export const constantRouterMap = [
     name: 'ConfigCenter',
     component: () => import('@/views/Cloud/ConfigCenter')
   },
-  // 配置桶：用户编辑管理员分配给自己的配置文档（网站账号 / 软件账号均可）
+  // 配置桶：用户编辑管理员分配给自己的配置文档（网站账号 / 管理员账号 / 软件账号均可）
   {
     path: '/Bucket/manage',
     name: 'BucketManage',

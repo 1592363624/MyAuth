@@ -53,6 +53,15 @@ public class BucketController {
     }
 
     @BucketPublic
+    @PostMapping("/login/admin")
+    public Result loginAdmin(@RequestBody(required = false) Map<String, String> body, HttpServletRequest request) {
+        if (body == null) {
+            return Result.error("参数错误");
+        }
+        return Result.ok("登录成功", authService.loginAdmin(body.get("username"), body.get("pass"), request));
+    }
+
+    @BucketPublic
     @PostMapping("/login/soft")
     public Result loginSoft(@RequestBody(required = false) Map<String, String> body, HttpServletRequest request) {
         if (body == null) {

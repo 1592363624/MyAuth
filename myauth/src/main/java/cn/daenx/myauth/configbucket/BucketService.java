@@ -47,7 +47,7 @@ public class BucketService {
                         "m.account_type AS my_account_type FROM ma_config_bucket_member m " +
                         "JOIN ma_config_bucket b ON b.id = m.bucket_id " +
                         "WHERE m.status = 1 AND b.status = 1 AND m.account_type = ? " +
-                        "AND ((m.account_type = 'site' AND m.site_user_id = ?) " +
+                        "AND ((m.account_type IN ('site','admin') AND m.site_user_id = ?) " +
                         "OR (m.account_type = 'soft' AND m.from_soft_id = ? AND m.user_account = ?)) " +
                         "ORDER BY b.upd_time DESC, b.id DESC",
                 principal.getAccountType(), principal.getSiteUserId(),
@@ -69,7 +69,7 @@ public class BucketService {
     public Map<String, Object> requireBucket(BucketPrincipal principal, int bucketId, int minPermission) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT m.permission FROM ma_config_bucket_member m WHERE m.bucket_id = ? AND m.status = 1 " +
-                        "AND m.account_type = ? AND ((m.account_type = 'site' AND m.site_user_id = ?) " +
+                        "AND m.account_type = ? AND ((m.account_type IN ('site','admin') AND m.site_user_id = ?) " +
                         "OR (m.account_type = 'soft' AND m.from_soft_id = ? AND m.user_account = ?))",
                 bucketId, principal.getAccountType(), principal.getSiteUserId(),
                 principal.getFromSoftId(), principal.getUserAccount());
@@ -149,9 +149,12 @@ public class BucketService {
                                          Integer siteUserId, Integer fromSoftId, String userAccount,
                                          Integer permission, HttpServletRequest request) {
         requireBucket(principal, bucketId, 3);
+        if ("admin".equals(accountType) && !BucketPrincipal.TYPE_ADMIN.equals(principal.getAccountType())) {
+            throw BucketException.forbidden("仅管理员账号可添加管理员成员");
+        }
         Map<String, Object> result = addMemberRaw(bucketId, accountType, siteUserId, fromSoftId, userAccount, permission);
         guard.log(bucketId, principal.getAccountType(), principal.accountKey(), "member_add", request,
-                "新增成员：" + accountType + "/" + (userAccount == null ? siteUserId : userAccount));
+                "新增成员：" + accountType + "/" + ("soft".equals(accountType) ? userAccount : siteUserId));
         return result;
     }
 
@@ -193,6 +196,9 @@ public class BucketService {
     /** 管理权限成员挑选协作者时使用的候选账号（需管理权限，避免普通用户遍历账号） */
     public Map<String, Object> candidateAccounts(BucketPrincipal principal, int bucketId, String type, String keyword, int limit) {
         requireBucket(principal, bucketId, 3);
+        if ("admin".equals(type) && !BucketPrincipal.TYPE_ADMIN.equals(principal.getAccountType())) {
+            throw BucketException.forbidden("仅管理员账号可查看管理员列表");
+        }
         return listAccountsRaw(type, keyword, limit);
     }
 
@@ -398,7 +404,7 @@ public class BucketService {
         guard.log(id, "admin", str(adminAccount), "del", request, "删除配置桶 #" + id);
     }
 
-    /** 供后台分配成员时选择账号：site=网站账号，soft=软件账号 */
+    /** 供后台分配成员时选择账号：site=网站账号，admin=管理员账号，soft=软件账号 */
     public Map<String, Object> adminListAccounts(String type, String keyword, int limit) {
         return listAccountsRaw(type, keyword, limit);
     }
@@ -411,6 +417,12 @@ public class BucketService {
                     "SELECT u.from_soft_id, s.name AS soft_name, u.user, u.status " +
                             "FROM ma_user u LEFT JOIN ma_soft s ON s.id = u.from_soft_id " +
                             "WHERE u.user LIKE ? ORDER BY u.id DESC LIMIT " + size, "%" + kw + "%");
+            return Map.of("records", rows);
+        }
+        if ("admin".equals(type)) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT id AS site_user_id, user, qq, status FROM ma_admin " +
+                            "WHERE user LIKE ? ORDER BY id DESC LIMIT " + size, "%" + kw + "%");
             return Map.of("records", rows);
         }
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -433,7 +445,7 @@ public class BucketService {
                                               String adminAccount, HttpServletRequest request) {
         Map<String, Object> result = addMemberRaw(bucketId, accountType, siteUserId, fromSoftId, userAccount, permission);
         guard.log(bucketId, "admin", str(adminAccount), "member_add", request,
-                "管理员新增成员：" + accountType + "/" + (userAccount == null ? siteUserId : userAccount));
+                "管理员新增成员：" + accountType + "/" + ("soft".equals(accountType) ? userAccount : siteUserId));
         return result;
     }
 
@@ -471,17 +483,18 @@ public class BucketService {
     private List<Map<String, Object>> listMembersRaw(int bucketId) {
         return jdbcTemplate.queryForList(
                 "SELECT m.id, m.account_type, m.site_user_id, m.from_soft_id, m.user_account, m.permission, m.status, m.add_time, " +
-                        "u.username AS site_username, u.nickname AS site_nickname, s.name AS soft_name " +
+                        "u.username AS site_username, u.nickname AS site_nickname, s.name AS soft_name, a.user AS admin_user " +
                         "FROM ma_config_bucket_member m " +
                         "LEFT JOIN ma_site_user u ON u.id = m.site_user_id AND m.account_type = 'site' " +
                         "LEFT JOIN ma_soft s ON s.id = m.from_soft_id AND m.account_type = 'soft' " +
+                        "LEFT JOIN ma_admin a ON a.id = m.site_user_id AND m.account_type = 'admin' " +
                         "WHERE m.bucket_id = ? ORDER BY m.status DESC, m.id DESC", bucketId);
     }
 
     private Map<String, Object> addMemberRaw(int bucketId, String accountType, Integer siteUserId,
                                              Integer fromSoftId, String userAccount, Integer permission) {
         adminGetBucket(bucketId);
-        String type = "soft".equals(accountType) ? "soft" : "site";
+        String type = "soft".equals(accountType) ? "soft" : ("admin".equals(accountType) ? "admin" : "site");
         int perm = permission == null ? 1 : permission;
         if (perm < 1 || perm > 3) {
             throw BucketException.badRequest("权限只能是 1(只读)/2(可编辑)/3(可管理)");
@@ -497,6 +510,15 @@ public class BucketService {
             Integer cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ma_site_user WHERE id = ?", Integer.class, siteId);
             if (cnt == null || cnt == 0) {
                 throw BucketException.notFound("网站账号不存在");
+            }
+        } else if ("admin".equals(type)) {
+            siteId = siteUserId == null ? 0 : siteUserId;
+            if (siteId <= 0) {
+                throw BucketException.badRequest("请选择管理员账号");
+            }
+            Integer cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ma_admin WHERE id = ?", Integer.class, siteId);
+            if (cnt == null || cnt == 0) {
+                throw BucketException.notFound("管理员账号不存在");
             }
         } else {
             softId = fromSoftId == null ? 0 : fromSoftId;

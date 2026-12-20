@@ -9,17 +9,18 @@
       <a-radio-group v-model="loginType" buttonStyle="solid" style="margin-bottom:20px">
         <a-radio-button value="site">网站账号</a-radio-button>
         <a-radio-button value="soft">软件账号</a-radio-button>
+        <a-radio-button value="admin">管理员账号</a-radio-button>
       </a-radio-group>
-      <a-form-model v-if="loginType === 'site'" :model="loginForm" :label-col="{span:5}" :wrapper-col="{span:16}">
-        <a-form-model-item label="网站账号">
-          <a-input v-model="loginForm.username" placeholder="请输入用户名" />
+      <a-form-model v-if="loginType !== 'soft'" :model="loginForm" :label-col="{span:5}" :wrapper-col="{span:16}">
+        <a-form-model-item :label="loginType === 'admin' ? '管理员账号' : '网站账号'">
+          <a-input v-model="loginForm.username" :placeholder="loginType === 'admin' ? '请输入管理员账号' : '请输入用户名'" />
         </a-form-model-item>
         <a-form-model-item label="密码">
           <a-input-password v-model="loginForm.pass" placeholder="请输入密码" />
         </a-form-model-item>
         <a-form-model-item>
           <a-button type="primary" :loading="loginLoading" @click="doLogin">登录</a-button>
-          <a-button style="margin-left:12px" @click="registerVisible = true">注册网站账号</a-button>
+          <a-button v-if="loginType === 'site'" style="margin-left:12px" @click="registerVisible = true">注册网站账号</a-button>
         </a-form-model-item>
       </a-form-model>
       <a-form-model v-else :model="loginForm" :label-col="{span:5}" :wrapper-col="{span:16}">
@@ -47,7 +48,7 @@
       <div class="bucket-header bucket-header-row">
         <div>
           <h1>我的配置桶</h1>
-          <p>当前账号：{{ accountName }}（{{ accountType === 'site' ? '网站账号' : '软件账号' }}） · 已分配 {{ buckets.length }} 个桶</p>
+          <p>当前账号：{{ accountName }}（{{ accountTypeLabel(accountType) }}） · 已分配 {{ buckets.length }} 个桶</p>
         </div>
         <div>
           <a-button v-if="accountType === 'site'" style="margin-right:10px" @click="bindVisible = true">绑定软件账号</a-button>
@@ -111,7 +112,7 @@
                   size="small"
                   bordered>
                   <span slot="account" slot-scope="text, row">
-                    {{ row.account_type === 'site' ? (row.site_nickname || row.site_username || ('网站账号#' + row.site_user_id)) : (row.soft_name + ' / ' + row.user_account) }}
+                    {{ memberAccountLabel(row) }}
                   </span>
                   <span slot="perm" slot-scope="text">{{ permissionName(text) }}</span>
                   <span slot="status" slot-scope="text">
@@ -127,8 +128,9 @@
                 </a-table>
                 <a-form layout="inline" v-if="bucket.myPermission >= 3" style="margin-top:16px">
                   <a-form-item>
-                    <a-select v-model="memberForm.accountType" style="width:140px" @change="memberForm.accountKey = undefined">
+                    <a-select v-model="memberForm.accountType" style="width:140px" @change="onAccountTypeChange">
                       <a-select-option value="site">网站账号</a-select-option>
+                      <a-select-option v-if="accountType === 'admin'" value="admin">管理员账号</a-select-option>
                       <a-select-option value="soft">软件账号</a-select-option>
                     </a-select>
                   </a-form-item>
@@ -136,12 +138,14 @@
                     <a-select
                       v-model="memberForm.accountKey"
                       showSearch
-                      :filterOption="filterCandidateOption"
+                      :filterOption="false"
+                      :loading="candidateLoading"
                       placeholder="搜索账号"
                       style="width:240px"
+                      @search="onCandidateSearch"
                       @change="onCandidateChange"
                     >
-                      <a-select-option v-for="item in candidates" :key="candidateKey(item)" :value="candidateKey(item)">
+                      <a-select-option v-for="item in candidateOptions" :key="candidateKey(item)" :value="candidateKey(item)">
                         {{ candidateLabel(item) }}
                       </a-select-option>
                     </a-select>
@@ -321,6 +325,11 @@ export default {
       keys: [],
       logs: [],
       candidates: [],
+      candidateLoading: false,
+      candidateKeyword: '',
+      candidateSearchTimer: null,
+      candidateSeq: 0,
+      selectedCandidate: null,
       memberForm: { accountType: 'site', accountKey: undefined, siteUserId: 0, fromSoftId: 0, userAccount: '', permission: 1 },
       keyForm: { name: '', expireTime: -1, permission: 1 },
       loading: false,
@@ -328,6 +337,18 @@ export default {
       keyColumns,
       logColumns
     }
+  },
+  computed: {
+    candidateOptions () {
+      const list = this.candidates
+      const selected = this.selectedCandidate
+      if (!selected) return list
+      const selectedKey = this.candidateKey(selected)
+      return list.some(item => this.candidateKey(item) === selectedKey) ? list : [selected].concat(list)
+    }
+  },
+  beforeDestroy () {
+    if (this.candidateSearchTimer) clearTimeout(this.candidateSearchTimer)
   },
   mounted () {
     this.loadSoftList()
@@ -366,11 +387,15 @@ export default {
     filterSoftOption (input, option) {
       return option.componentOptions.children[0].text.toLowerCase().indexOf(input.toLowerCase()) >= 0
     },
+    accountTypeLabel (type) {
+      return type === 'site' ? '网站账号' : type === 'admin' ? '管理员账号' : '软件账号'
+    },
     doLogin () {
       const f = this.loginForm
-      let url = '/bucket/login/site'
+      const isSoft = this.loginType === 'soft'
+      let url = this.loginType === 'admin' ? '/bucket/login/admin' : '/bucket/login/site'
       let body = { username: f.username, pass: f.pass }
-      if (this.loginType === 'soft') {
+      if (isSoft) {
         url = '/bucket/login/soft'
         body = { skey: f.skey, user: f.user, pass: f.pass, ckey: f.ckey }
         if (!f.skey) {
@@ -381,12 +406,12 @@ export default {
           this.$message.warning('请填写账号')
           return
         }
+        if (!f.pass && !f.ckey) {
+          this.$message.warning('密码和卡密至少填一项')
+          return
+        }
       } else if (!f.username || !f.pass) {
         this.$message.warning('请填写账号和密码')
-        return
-      }
-      if (this.loginType === 'soft' && !f.pass && !f.ckey) {
-        this.$message.warning('密码和卡密至少填一项')
         return
       }
       this.loginLoading = true
@@ -527,28 +552,65 @@ export default {
       this.request('get', '/bucket/buckets/' + this.bucket.id + '/members').then(res => {
         if (res && res.success) this.members = res.result || []
       })
-      this.loadCandidates()
+      this.loadCandidates('')
     },
-    loadCandidates () {
+    loadCandidates (keyword) {
       if (this.bucket.myPermission < 3) return
+      if (keyword !== undefined) this.candidateKeyword = keyword
+      const seq = ++this.candidateSeq
+      this.candidateLoading = true
       this.request('get', '/bucket/buckets/' + this.bucket.id + '/accounts', {
-        params: { type: this.memberForm.accountType, keyword: '' }
+        params: { type: this.memberForm.accountType, keyword: this.candidateKeyword || '' }
       }).then(res => {
+        if (seq !== this.candidateSeq) return
+        this.candidateLoading = false
         if (res && res.success) this.candidates = res.result.records || []
+      }).catch(() => {
+        if (seq === this.candidateSeq) this.candidateLoading = false
       })
     },
+    onAccountTypeChange () {
+      this.memberForm.accountKey = undefined
+      this.memberForm.siteUserId = 0
+      this.memberForm.fromSoftId = 0
+      this.memberForm.userAccount = ''
+      this.selectedCandidate = null
+      this.candidates = []
+      this.candidateKeyword = ''
+      if (this.candidateSearchTimer) {
+        clearTimeout(this.candidateSearchTimer)
+        this.candidateSearchTimer = null
+      }
+      this.loadCandidates('')
+    },
+    onCandidateSearch (keyword) {
+      if (this.candidateSearchTimer) clearTimeout(this.candidateSearchTimer)
+      this.candidateSearchTimer = setTimeout(() => {
+        this.candidateSearchTimer = null
+        this.loadCandidates(keyword)
+      }, 300)
+    },
     candidateKey (item) {
-      return this.memberForm.accountType === 'site' ? String(item.site_user_id) : item.from_soft_id + ':' + item.user
+      return this.memberForm.accountType === 'soft' ? item.from_soft_id + ':' + item.user : String(item.site_user_id)
     },
     candidateLabel (item) {
-      return this.memberForm.accountType === 'site'
-        ? (item.nickname || item.username)
-        : (item.soft_name + ' / ' + item.user)
+      if (this.memberForm.accountType === 'site') return item.nickname || item.username
+      if (this.memberForm.accountType === 'admin') {
+        return '管理员 / ' + item.user + (item.qq ? '（QQ：' + item.qq + '）' : '')
+      }
+      return (item.soft_name || '未知软件') + ' / ' + item.user
     },
-    filterCandidateOption (input, option) {
-      return option.componentOptions.children[0].text.toLowerCase().indexOf(input.toLowerCase()) >= 0
+    memberAccountLabel (row) {
+      if (row.account_type === 'site') {
+        return row.site_nickname || row.site_username || ('网站账号#' + row.site_user_id)
+      }
+      if (row.account_type === 'admin') {
+        return '管理员 / ' + (row.admin_user || ('管理员#' + row.site_user_id))
+      }
+      return (row.soft_name || '未知软件') + ' / ' + row.user_account
     },
     onCandidateChange (value) {
+      this.selectedCandidate = this.candidates.find(item => this.candidateKey(item) === value) || null
       if (this.memberForm.accountType === 'soft') {
         const parts = String(value).split(':')
         this.memberForm.fromSoftId = Number(parts[0])
@@ -558,20 +620,26 @@ export default {
       }
     },
     addMember () {
+      const isSoft = this.memberForm.accountType === 'soft'
       const body = {
         accountType: this.memberForm.accountType,
         permission: this.memberForm.permission,
-        siteUserId: this.memberForm.accountType === 'site' ? this.memberForm.siteUserId : 0,
-        fromSoftId: this.memberForm.accountType === 'soft' ? this.memberForm.fromSoftId : 0,
-        userAccount: this.memberForm.accountType === 'soft' ? this.memberForm.userAccount : ''
+        siteUserId: isSoft ? 0 : this.memberForm.siteUserId,
+        fromSoftId: isSoft ? this.memberForm.fromSoftId : 0,
+        userAccount: isSoft ? this.memberForm.userAccount : ''
       }
-      if ((body.accountType === 'site' && !body.siteUserId) || (body.accountType === 'soft' && (!body.fromSoftId || !body.userAccount))) {
+      if ((body.accountType !== 'soft' && !body.siteUserId) || (body.accountType === 'soft' && (!body.fromSoftId || !body.userAccount))) {
         this.$message.warning('请选择成员账号')
         return
       }
       this.request('post', '/bucket/buckets/' + this.bucket.id + '/members', { data: body }).then(res => {
         if (res && res.success) {
           this.$message.success('添加成功')
+          this.memberForm.accountKey = undefined
+          this.memberForm.siteUserId = 0
+          this.memberForm.fromSoftId = 0
+          this.memberForm.userAccount = ''
+          this.selectedCandidate = null
           this.loadMembers()
         } else {
           this.handleError(res, '添加失败')

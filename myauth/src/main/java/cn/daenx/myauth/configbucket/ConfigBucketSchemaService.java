@@ -78,8 +78,8 @@ public class ConfigBucketSchemaService {
         createTable("ma_config_bucket_member",
                 "id INT NOT NULL AUTO_INCREMENT," +
                         "bucket_id INT NOT NULL COMMENT 'ma_config_bucket.id'," +
-                        "account_type VARCHAR(16) NOT NULL COMMENT 'site=网站账号 soft=软件账号'," +
-                        "site_user_id INT NOT NULL DEFAULT 0 COMMENT '网站账号id（account_type=site）'," +
+                        "account_type VARCHAR(16) NOT NULL COMMENT 'site=网站账号 admin=管理员账号 soft=软件账号'," +
+                        "site_user_id INT NOT NULL DEFAULT 0 COMMENT '账号id（site=ma_site_user.id，admin=ma_admin.id）'," +
                         "from_soft_id INT NOT NULL DEFAULT 0 COMMENT '软件id（account_type=soft）'," +
                         "user_account VARCHAR(255) NOT NULL DEFAULT '' COMMENT '软件账号（account_type=soft）'," +
                         "permission TINYINT NOT NULL DEFAULT 1 COMMENT '1=只读 2=可编辑 3=可管理成员与Key'," +
