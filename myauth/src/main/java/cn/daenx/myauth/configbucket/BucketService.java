@@ -169,11 +169,12 @@ public class BucketService {
     }
 
     public Map<String, Object> createKey(BucketPrincipal principal, int bucketId, String name,
-                                         Long expireTime, HttpServletRequest request) {
+                                         Long expireTime, Integer permission, HttpServletRequest request) {
         requireBucket(principal, bucketId, 3);
-        Map<String, Object> result = createKeyRaw(bucketId, name, expireTime, principal.displayName());
+        boolean canWrite = permission != null && permission >= 2;
+        Map<String, Object> result = createKeyRaw(bucketId, name, expireTime, canWrite, principal.displayName());
         guard.log(bucketId, principal.getAccountType(), principal.accountKey(), "key_create", request,
-                "创建配置 Key：" + str(name));
+                "创建配置 Key：" + str(name) + (canWrite ? "（读写）" : "（只读）"));
         return result;
     }
 
@@ -205,7 +206,7 @@ public class BucketService {
             throw BucketException.badRequest("configKey不能为空");
         }
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT k.bucket_id, k.status, k.expire_time, b.status AS bucket_status, " +
+                "SELECT k.bucket_id, k.status, k.expire_time, k.can_write, b.status AS bucket_status, " +
                         "b.name, b.content_type, b.content, b.upd_time " +
                         "FROM ma_config_bucket_key k JOIN ma_config_bucket b ON b.id = k.bucket_id " +
                         "WHERE k.config_key = ?", key.trim());
@@ -234,6 +235,7 @@ public class BucketService {
         result.put("name", str(row.get("name")));
         result.put("contentType", str(row.get("content_type")));
         result.put("content", content);
+        result.put("canWrite", toInt(row.get("can_write"), 0) == 1);
         result.put("updateTime", toLong(row.get("upd_time"), 0L));
         if ("json".equalsIgnoreCase(str(row.get("content_type"))) && !content.trim().isEmpty()) {
             try {
@@ -245,6 +247,61 @@ public class BucketService {
         jdbcTemplate.update("UPDATE ma_config_bucket_key SET use_count = use_count + 1, last_use_time = ? WHERE config_key = ?",
                 now(), key.trim());
         guard.log(bucketId, "public", "", "read", request, "公开 Key 读取");
+        return result;
+    }
+
+    /** 公开 Key 写入：仅 can_write=1 的 Key 可用，校验 Key/桶状态与内容格式 */
+    public Map<String, Object> writeByKey(String key, String content, HttpServletRequest request) {
+        guard.checkPublicWriteRate(request);
+        if (key == null || key.trim().isEmpty()) {
+            throw BucketException.badRequest("configKey不能为空");
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT k.id AS key_id, k.bucket_id, k.status, k.expire_time, k.can_write, " +
+                        "b.status AS bucket_status, b.name, b.content_type " +
+                        "FROM ma_config_bucket_key k JOIN ma_config_bucket b ON b.id = k.bucket_id " +
+                        "WHERE k.config_key = ?", key.trim());
+        if (rows.isEmpty()) {
+            guard.log(0, "public", "", "deny", request, "无效配置 Key（写入）");
+            throw BucketException.unauthorized("配置 Key 无效");
+        }
+        Map<String, Object> row = rows.get(0);
+        int bucketId = toInt(row.get("bucket_id"), 0);
+        int keyId = toInt(row.get("key_id"), 0);
+        if (toInt(row.get("status"), 0) != 1) {
+            guard.log(bucketId, "public", "key#" + keyId, "deny", request, "配置 Key 已撤销（写入）");
+            throw BucketException.forbidden("配置 Key 已撤销");
+        }
+        long expire = row.get("expire_time") == null ? -1L : ((Number) row.get("expire_time")).longValue();
+        if (expire != -1 && expire < now()) {
+            guard.log(bucketId, "public", "key#" + keyId, "deny", request, "配置 Key 已过期（写入）");
+            throw BucketException.forbidden("配置 Key 已过期");
+        }
+        if (toInt(row.get("bucket_status"), 0) != 1) {
+            guard.log(bucketId, "public", "key#" + keyId, "deny", request, "配置桶已停用（写入）");
+            throw BucketException.forbidden("配置桶已停用");
+        }
+        if (toInt(row.get("can_write"), 0) != 1) {
+            guard.log(bucketId, "public", "key#" + keyId, "deny", request, "只读 Key 尝试写入");
+            throw BucketException.forbidden("该配置 Key 为只读，不能修改内容");
+        }
+        String contentType = str(row.get("content_type"));
+        String validated = validateContent(content, contentType);
+        int now = now();
+        jdbcTemplate.update("UPDATE ma_config_bucket SET content = ?, upd_time = ? WHERE id = ?",
+                validated, now, bucketId);
+        jdbcTemplate.update("UPDATE ma_config_bucket_key SET use_count = use_count + 1, last_use_time = ? WHERE config_key = ?",
+                now, key.trim());
+        guard.log(bucketId, "public", "key#" + keyId, "upd", request, "公开 Key 修改内容");
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("bucketId", bucketId);
+        result.put("name", str(row.get("name")));
+        result.put("contentType", contentType);
+        result.put("content", validated);
+        result.put("updateTime", now);
+        if ("json".equalsIgnoreCase(contentType) && !validated.trim().isEmpty()) {
+            result.put("data", JSON.parse(validated));
+        }
         return result;
     }
 
@@ -389,10 +446,12 @@ public class BucketService {
         return listKeysRaw(bucketId);
     }
 
-    public Map<String, Object> adminCreateKey(int bucketId, String name, Long expireTime,
+    public Map<String, Object> adminCreateKey(int bucketId, String name, Long expireTime, Integer permission,
                                               String adminAccount, HttpServletRequest request) {
-        Map<String, Object> result = createKeyRaw(bucketId, name, expireTime, str(adminAccount));
-        guard.log(bucketId, "admin", str(adminAccount), "key_create", request, "管理员创建配置 Key");
+        boolean canWrite = permission != null && permission >= 2;
+        Map<String, Object> result = createKeyRaw(bucketId, name, expireTime, canWrite, str(adminAccount));
+        guard.log(bucketId, "admin", str(adminAccount), "key_create", request,
+                "管理员创建配置 Key" + (canWrite ? "（读写）" : "（只读）"));
         return result;
     }
 
@@ -469,11 +528,11 @@ public class BucketService {
 
     private List<Map<String, Object>> listKeysRaw(int bucketId) {
         return jdbcTemplate.queryForList(
-                "SELECT id, config_key, name, status, expire_time, use_count, last_use_time, add_time, created_by " +
+                "SELECT id, config_key, name, can_write, status, expire_time, use_count, last_use_time, add_time, created_by " +
                         "FROM ma_config_bucket_key WHERE bucket_id = ? ORDER BY id DESC LIMIT 100", bucketId);
     }
 
-    private Map<String, Object> createKeyRaw(int bucketId, String name, Long expireTime, String createdBy) {
+    private Map<String, Object> createKeyRaw(int bucketId, String name, Long expireTime, boolean canWrite, String createdBy) {
         adminGetBucket(bucketId);
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM ma_config_bucket_key WHERE bucket_id = ? AND status = 1", Integer.class, bucketId);
@@ -487,10 +546,11 @@ public class BucketService {
         String label = name == null || name.trim().isEmpty() ? "默认配置" : name.trim();
         String key = "cbk_" + randomString(32);
         jdbcTemplate.update("INSERT INTO ma_config_bucket_key " +
-                        "(bucket_id, config_key, name, status, expire_time, use_count, last_use_time, add_time, created_by) " +
-                        "VALUES (?, ?, ?, 1, ?, 0, 0, ?, ?)",
-                bucketId, key, label.substring(0, Math.min(128, label.length())), expire, now(), str(createdBy));
-        return Map.of("id", lastInsertId(), "configKey", key, "expireTime", expire);
+                        "(bucket_id, config_key, name, can_write, status, expire_time, use_count, last_use_time, add_time, created_by) " +
+                        "VALUES (?, ?, ?, ?, 1, ?, 0, 0, ?, ?)",
+                bucketId, key, label.substring(0, Math.min(128, label.length())), canWrite ? 1 : 0,
+                expire, now(), str(createdBy));
+        return Map.of("id", lastInsertId(), "configKey", key, "expireTime", expire, "canWrite", canWrite);
     }
 
     private List<Map<String, Object>> listLogsRaw(int bucketId) {

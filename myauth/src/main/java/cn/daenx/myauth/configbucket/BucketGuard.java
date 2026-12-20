@@ -51,6 +51,12 @@ public class BucketGuard {
                 "读取过于频繁，请稍后再试");
     }
 
+    public void checkPublicWriteRate(HttpServletRequest request) {
+        String hour = LocalDateTime.now().format(HOUR);
+        checkCounter("public-write-ip", IpUtil.getIpAddr(request) + ":" + hour, settings.getRateLimitHour(),
+                "写入过于频繁，请稍后再试");
+    }
+
     private void checkCounter(String scope, String key, int limit, String message) {
         try {
             String redisKey = RATE_PREFIX + scope + ":" + key;

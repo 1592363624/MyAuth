@@ -3,7 +3,7 @@
     <div class="table-operator" style="margin-bottom:15px">
       <a-button type="primary" icon="plus" @click="openCreate">新建配置桶</a-button>
       <a-button icon="redo" style="margin-left:8px" @click="getDataList">刷新</a-button>
-      <span style="margin-left:12px;color:#8c8c8c">管理员创建配置桶并分配给账号，成员按权限编辑内容，软件通过公开 Key 读取</span>
+      <span style="margin-left:12px;color:#8c8c8c">管理员创建配置桶并分配给账号，成员按权限编辑内容，软件通过公开 Key 读取或读写</span>
     </div>
 
     <div class="table-page-search-wrapper">
@@ -166,6 +166,12 @@
                 <a-select-option :value="2592000">30 天</a-select-option>
               </a-select>
             </a-form-item>
+            <a-form-item>
+              <a-select v-model="keyForm.permission" style="width:120px">
+                <a-select-option :value="1">只读</a-select-option>
+                <a-select-option :value="2">读写</a-select-option>
+              </a-select>
+            </a-form-item>
             <a-form-item><a-button type="primary" @click="createKey">创建 Key</a-button></a-form-item>
           </a-form>
           <a-table
@@ -176,17 +182,24 @@
             size="small"
             bordered>
             <span slot="key" slot-scope="text">{{ sub(text, 28) }}</span>
+            <span slot="keyType" slot-scope="text">
+              <a-tag v-if="text === 1" color="orange">读写</a-tag>
+              <a-tag v-else>只读</a-tag>
+            </span>
             <span slot="expire" slot-scope="text">{{ text === -1 ? '永不过期' : formatTime(text) }}</span>
             <span slot="action" slot-scope="text, row">
               <a-button type="link" size="small" :disabled="row.status !== 1" @click="copy(row.config_key)">复制 Key</a-button>
               <a-button type="link" size="small" :disabled="row.status !== 1" @click="copy(readUrl(row.config_key))">复制读取地址</a-button>
+              <a-button v-if="row.can_write === 1" type="link" size="small" :disabled="row.status !== 1" @click="copy(writeUrl(row.config_key))">复制写入地址</a-button>
               <a-popconfirm v-if="row.status === 1" title="确认撤销？" @confirm="revokeKey(row)">
                 <a-button type="danger" size="small">撤销</a-button>
               </a-popconfirm>
               <a-tag v-else color="red">已撤销</a-tag>
             </span>
           </a-table>
-          <pre class="bucket-code">GET /myauth/bucket/public?key=你的Key</pre>
+          <pre class="bucket-code">GET  /myauth/bucket/public?key=你的Key
+POST /myauth/bucket/public/content?key=你的Key   （仅读写 Key）
+Body: {"content": "..."} 或 {"content": { ...JSON... }}</pre>
         </a-tab-pane>
         <a-tab-pane key="logs" tab="操作日志">
           <a-table
@@ -224,10 +237,11 @@ const memberColumns = [
 ]
 const keyColumns = [
   { title: '配置 Key', dataIndex: 'config_key', scopedSlots: { customRender: 'key' } },
-  { title: '备注', dataIndex: 'name', width: 140 },
-  { title: '过期时间', dataIndex: 'expire_time', width: 150, scopedSlots: { customRender: 'expire' } },
-  { title: '读取次数', dataIndex: 'use_count', width: 90 },
-  { title: '操作', dataIndex: 'action', width: 240, scopedSlots: { customRender: 'action' } }
+  { title: '备注', dataIndex: 'name', width: 130 },
+  { title: '类型', dataIndex: 'can_write', width: 80, scopedSlots: { customRender: 'keyType' } },
+  { title: '过期时间', dataIndex: 'expire_time', width: 140, scopedSlots: { customRender: 'expire' } },
+  { title: '使用次数', dataIndex: 'use_count', width: 90 },
+  { title: '操作', dataIndex: 'action', width: 320, scopedSlots: { customRender: 'action' } }
 ]
 const logColumns = [
   { title: '时间', dataIndex: 'add_time', width: 150, scopedSlots: { customRender: 'time' } },
@@ -261,7 +275,7 @@ export default {
       logs: [],
       candidates: [],
       memberForm: { accountType: 'site', accountKey: undefined, siteUserId: 0, fromSoftId: 0, userAccount: '', permission: 1 },
-      keyForm: { name: '', expireTime: -1 }
+      keyForm: { name: '', expireTime: -1, permission: 1 }
     }
   },
   mounted () {
@@ -445,7 +459,12 @@ export default {
       })
     },
     createKey () {
-      this.post('key/create', { bucketId: this.detail.id, name: this.keyForm.name, expireTime: this.keyForm.expireTime }).then(res => {
+      this.post('key/create', {
+        bucketId: this.detail.id,
+        name: this.keyForm.name,
+        expireTime: this.keyForm.expireTime,
+        permission: this.keyForm.permission
+      }).then(res => {
         if (res && res.success) {
           this.$message.success('配置 Key 已创建')
           this.copy(res.result.configKey)
@@ -467,6 +486,9 @@ export default {
     },
     readUrl (key) {
       return window.location.origin + '/myauth/bucket/public?key=' + key
+    },
+    writeUrl (key) {
+      return window.location.origin + '/myauth/bucket/public/content?key=' + key
     },
     copy (text) {
       const input = document.createElement('textarea')

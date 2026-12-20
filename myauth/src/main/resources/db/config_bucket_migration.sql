@@ -64,8 +64,9 @@ CREATE TABLE IF NOT EXISTS ma_config_bucket_member (
 CREATE TABLE IF NOT EXISTS ma_config_bucket_key (
   id INT NOT NULL AUTO_INCREMENT,
   bucket_id INT NOT NULL COMMENT 'ma_config_bucket.id',
-  config_key VARCHAR(64) NOT NULL COMMENT '公开读取 Key',
+  config_key VARCHAR(64) NOT NULL COMMENT '公开配置 Key',
   name VARCHAR(128) NOT NULL DEFAULT '',
+  can_write TINYINT NOT NULL DEFAULT 0 COMMENT '0=只读 1=可读写',
   status TINYINT NOT NULL DEFAULT 1 COMMENT '0=已撤销 1=有效',
   expire_time BIGINT NOT NULL DEFAULT -1 COMMENT '-1=永不过期，其他为Unix秒',
   use_count BIGINT NOT NULL DEFAULT 0,
@@ -102,6 +103,10 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'ma_config' AND LOWER(COLUMN_NAME) = 'bucket_rate_limit_hour');
 SET @s = IF(@c = 0, 'ALTER TABLE ma_config ADD COLUMN bucket_rate_limit_hour INT NOT NULL DEFAULT 300 COMMENT ''配置桶每小时请求上限''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'ma_config_bucket_key' AND LOWER(COLUMN_NAME) = 'can_write');
+SET @s = IF(@c = 0, 'ALTER TABLE ma_config_bucket_key ADD COLUMN can_write TINYINT NOT NULL DEFAULT 0 COMMENT ''0=只读 1=可读写''', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- 管理端菜单：应用与用户 → 配置桶管理

@@ -158,7 +158,7 @@ public class BucketAdminController {
             return Result.error("参数不全");
         }
         return Result.ok("创建成功", service.adminCreateKey(json.getIntValue("bucketId"), json.getString("name"),
-                json.getLong("expireTime"), admin(request), request));
+                json.getLong("expireTime"), json.getInteger("permission"), admin(request), request));
     }
 
     @NoEncryptNoSign

@@ -389,30 +389,43 @@ proxy_buffering off;
 | `ma_site_user` / `ma_site_user_bind` | 网站账号与软件账号绑定关系 |
 | `ma_config_bucket` | 桶元数据与文本/JSON 内容（最大 2MB） |
 | `ma_config_bucket_member` | 成员授权，账号类型 site/soft + 权限位 |
-| `ma_config_bucket_key` | 公开读取 Key，可过期/撤销/计数 |
+| `ma_config_bucket_key` | 公开配置 Key（`can_write=0` 只读 / `1` 读写），可过期/撤销/计数 |
 | `ma_config_bucket_log` | 注册/登录/建桶/改内容/成员/Key/读取/拒绝日志 |
 
 `ConfigBucketSchemaService` 启动时幂等建表补列并写入管理菜单；无 DDL 权限时手动执行 `myauth/src/main/resources/db/config_bucket_migration.sql`。`ma_config` 新增 `bucket_enabled / bucket_session_ttl / bucket_rate_limit_hour`，在后台「系统设置 → 基础配置 → 系统参数 → 配置桶」修改，保存即生效。旧的 `ma_user_reply*` 三表保留作历史，确认无用后按脚本末尾注释手工删除。
 
-### 4. 软件读取
+### 4. 软件读取与自动化写入
 
 `GET /myauth/bucket/public?key=cbk_xxx` 免登录读取，校验 Key 状态/过期、桶状态，按 IP 限流并记日志。返回：
 
 ```json
 {
-  "bucketId": 1, "name": "客服配置", "contentType": "json",
+  "bucketId": 1, "name": "客服配置", "contentType": "json", "canWrite": false,
   "content": "{\"客服\": \"...\"}", "data": { "客服": "..." }, "updateTime": 1766000000
 }
 ```
 
-`content` 是原文，`data` 是 JSON 解析后的对象（非 JSON 类型时不存在）。修改内容、撤销 Key、停用桶都会立即影响读取。
+`content` 是原文，`data` 是 JSON 解析后的对象（非 JSON 类型时不存在），`canWrite` 表示该 Key 是否可写。修改内容、撤销 Key、停用桶都会立即影响读取。
+
+自动化写入：在后台创建 Key 时选择「读写」，然后调用（`POST` 与 `PUT` 均可）：
+
+```bash
+curl -X POST "http://站点/myauth/bucket/public/content?key=cbk_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"content": {"version": "1.3.1", "downloadUrl": "https://..."}}'
+```
+
+- `key` 可放在 query 或 body；`content` 可以是 JSON 字符串，也可以直接传 JSON 对象/数组（服务端会序列化），JSON 桶会校验格式。
+- 仅 `can_write=1` 的 Key 可写入，只读 Key 会返回 403；同样校验 Key 状态/过期、桶状态，按 IP 限流并记日志。
+- 返回保存后的 `bucketId / name / contentType / content / data / updateTime`。
 
 ### 5. 主要接口
 
 | 端 | 方法 | 路径 | 说明 |
 | --- | --- | --- | --- |
 | 公开 | POST | `/bucket/register`、`/bucket/login/site`、`/bucket/login/soft` | 注册/登录，换取 `cb_` 会话 token |
-| 公开 | GET | `/bucket/public?key=xxx` | 公开读取桶内容 |
+| 公开 | GET | `/bucket/public?key=xxx` | 公开读取桶内容（返回 `canWrite`） |
+| 公开 | POST/PUT | `/bucket/public/content?key=xxx` | 公开写入桶内容（仅读写 Key） |
 | 用户 | GET | `/bucket/buckets`、`/bucket/buckets/{id}` | 我的桶列表 / 详情 |
 | 用户 | PUT | `/bucket/buckets/{id}/content` | 保存内容（需权限≥2） |
 | 用户 | GET/POST/DELETE | `/bucket/buckets/{id}/members` | 成员管理（需权限≥3） |
@@ -424,7 +437,7 @@ proxy_buffering off;
 
 ### 6. 安全与运维注意
 
-- 公开 Key 是只读凭证：建议设过期时间，泄露后立刻撤销；单桶最多 20 个有效 Key。
+- 公开 Key 默认只读；「读写」Key 等同于写入凭证，泄露后他人可篡改配置，建议仅在自动化场景按需创建、设过期时间，泄露后立刻撤销；单桶最多 20 个有效 Key。
 - 网站账号密码用 `MD5(salt + 密码)` 存储，不存明文。
 - 账号、软件状态变更会立即影响已有会话；软件账号沿用全局封禁检查。
 - 请求按「账号 + IP」双维度限流，公开读取按 IP 限流，默认 300 次/小时；Redis 故障时放行。

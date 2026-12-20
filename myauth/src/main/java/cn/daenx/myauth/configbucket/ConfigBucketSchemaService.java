@@ -93,8 +93,9 @@ public class ConfigBucketSchemaService {
         createTable("ma_config_bucket_key",
                 "id INT NOT NULL AUTO_INCREMENT," +
                         "bucket_id INT NOT NULL COMMENT 'ma_config_bucket.id'," +
-                        "config_key VARCHAR(64) NOT NULL COMMENT '公开读取 Key'," +
+                        "config_key VARCHAR(64) NOT NULL COMMENT '公开配置 Key'," +
                         "name VARCHAR(128) NOT NULL DEFAULT '' COMMENT '备注名称'," +
+                        "can_write TINYINT NOT NULL DEFAULT 0 COMMENT '0=只读 1=可读写'," +
                         "status TINYINT NOT NULL DEFAULT 1 COMMENT '0=已撤销 1=有效'," +
                         "expire_time BIGINT NOT NULL DEFAULT -1 COMMENT '-1=永不过期，其他为Unix秒'," +
                         "use_count BIGINT NOT NULL DEFAULT 0," +
@@ -121,6 +122,8 @@ public class ConfigBucketSchemaService {
                 "配置桶访问与审计日志");
 
         addConfigColumns();
+        addColumnIfMissing("ma_config_bucket_key", "can_write",
+                "TINYINT NOT NULL DEFAULT 0 COMMENT '0=只读 1=可读写'");
         seedMenu();
         ready = checkReady();
         log.info("配置桶模块数据库结构已就绪（表 6 张，配置项 3 项）");

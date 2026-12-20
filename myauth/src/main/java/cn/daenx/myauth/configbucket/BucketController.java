@@ -1,6 +1,7 @@
 package cn.daenx.myauth.configbucket;
 
 import cn.daenx.myauth.base.vo.Result;
+import com.alibaba.fastjson.JSON;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,6 +66,26 @@ public class BucketController {
     @GetMapping("/public")
     public Result publicRead(@RequestParam(value = "key", required = false) String key, HttpServletRequest request) {
         return Result.ok("获取成功", service.readByKey(key, request));
+    }
+
+    /**
+     * 公开 Key 写入桶内容（需读写 Key）。Key 可放 query 或 body；content 可为字符串或 JSON 对象/数组。
+     */
+    @BucketPublic
+    @RequestMapping(value = "/public/content", method = {RequestMethod.POST, RequestMethod.PUT})
+    public Result publicWrite(@RequestParam(value = "key", required = false) String key,
+                              @RequestBody(required = false) Map<String, Object> body,
+                              HttpServletRequest request) {
+        if (body == null) {
+            return Result.error("参数错误");
+        }
+        if (!body.containsKey("content")) {
+            return Result.error("content不能为空");
+        }
+        String configKey = key != null && !key.trim().isEmpty() ? key : str(body.get("key"));
+        Object raw = body.get("content");
+        String content = raw == null ? "" : (raw instanceof String s ? s : JSON.toJSONString(raw));
+        return Result.ok("保存成功", service.writeByKey(configKey, content, request));
     }
 
     @GetMapping("/buckets")
@@ -124,7 +146,8 @@ public class BucketController {
             return Result.error("参数错误");
         }
         return Result.ok("创建成功", service.createKey(principal(request), id, str(body.get("name")),
-                body.get("expireTime") == null ? null : toLong(body.get("expireTime"), -1L), request));
+                body.get("expireTime") == null ? null : toLong(body.get("expireTime"), -1L),
+                toInt(body.get("permission"), 1), request));
     }
 
     @DeleteMapping("/buckets/{id}/keys/{keyId}")
