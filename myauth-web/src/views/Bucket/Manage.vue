@@ -151,7 +151,7 @@
                     </a-select>
                   </a-form-item>
                   <a-form-item v-if="memberForm.accountType === 'soft'">
-                    <a-input v-model="memberForm.userAccount" placeholder="软件账号（再确认一次）" style="width:180px" />
+                    <a-input v-model="memberForm.userAccount" readonly placeholder="选择账号后自动填充" style="width:180px" />
                   </a-form-item>
                   <a-form-item>
                     <a-select v-model="memberForm.permission" style="width:140px">
@@ -599,7 +599,11 @@ export default {
       }, 300)
     },
     candidateKey (item) {
-      return this.memberForm.accountType === 'soft' ? item.from_soft_id + ':' + item.user : String(item.site_user_id)
+      // JSON 编码：软件账号可能包含冒号等任意字符，不能用 ':' 拼接再 split
+      if (this.memberForm.accountType === 'soft') {
+        return JSON.stringify([Number(item.from_soft_id), String(item.user == null ? '' : item.user)])
+      }
+      return String(item.site_user_id)
     },
     candidateLabel (item) {
       if (this.memberForm.accountType === 'site') return item.nickname || item.username
@@ -620,11 +624,16 @@ export default {
     onCandidateChange (value) {
       this.selectedCandidate = this.candidates.find(item => this.candidateKey(item) === value) || null
       if (this.memberForm.accountType === 'soft') {
-        const parts = String(value).split(':')
-        this.memberForm.fromSoftId = Number(parts[0])
-        this.memberForm.userAccount = parts[1]
+        try {
+          const parsed = JSON.parse(value)
+          this.memberForm.fromSoftId = Number(parsed[0]) || 0
+          this.memberForm.userAccount = parsed[1] == null ? '' : String(parsed[1])
+        } catch (e) {
+          this.memberForm.fromSoftId = 0
+          this.memberForm.userAccount = ''
+        }
       } else {
-        this.memberForm.siteUserId = Number(value)
+        this.memberForm.siteUserId = Number(value) || 0
       }
     },
     addMember () {
