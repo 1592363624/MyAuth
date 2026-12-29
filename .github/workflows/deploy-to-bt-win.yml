@@ -257,6 +257,8 @@ jobs:
       #      idle while the server downloads the jar from the GitHub CDN.
       - name: Generate backend deploy script (deploy-backend.ps1)
         run: |
+          JAR_SHA256=$(sha256sum "myauth/target/${{ env.BACKEND_JAR_NAME }}" | awk '{print $1}')
+          echo "myauth.jar sha256: $JAR_SHA256"
           cat > deploy-backend.ps1 <<'PS1EOF'
           # deploy-backend.ps1 - MyAuth backend deploy script (runs on the Windows server)
           #
@@ -268,7 +270,8 @@ jobs:
           #   1. Apply idempotent sshd ClientAlive keepalive so the SSH channel survives the
           #      long jar download (server -> GitHub CDN) without being killed as idle.
           #   2. Move the uploaded config/application.yml into place (optional).
-          #   3. Download myauth.jar from the Release into myauth.jar.new (pull mode).
+          #   3. Download myauth.jar from the Release into a per-run temp file (pull mode),
+          #      trying GitHub direct first and China mirrors as fallback, verified by SHA-256.
           #   4. Back up the old jar, replace it, restart Java and poll port 6401.
           #   5. Roll back to the old jar if the new one fails to start.
           #
@@ -289,13 +292,45 @@ jobs:
 
           $jarPath    = Join-Path $backendDir $jarName
           $bakJarPath = Join-Path $backendDir ($jarName + ".bak")
-          $newJarPath = Join-Path $backendDir ($jarName + ".new")
           $gzJarPath  = Join-Path $backendDir ($jarName + ".gz")
+          # Per-run temp download file (unique per process id): a stale/orphaned run from an
+          # earlier timed-out SSH session can never lock or collide with this run's target.
+          $tmpJarPath = Join-Path $backendDir ($jarName + ".dl." + $PID)
+          # SHA-256 of the jar uploaded by this workflow run (injected at script generation time);
+          # lets us safely use third-party mirrors because a tampered file fails the check.
+          $expectedSha256 = "__JAR_SHA256__"
 
           Write-Host "Release download URL: $releaseUrl"
           Write-Host "Backend dir : $backendDir"
           Write-Host "Jar path    : $jarPath"
           Write-Host "Listen port : $listenPort"
+          Write-Host "Expected sha256: $expectedSha256"
+          if ($expectedSha256 -notmatch '^[0-9a-f]{64}$') {
+              throw "FATAL: expected sha256 was not injected into this script ('$expectedSha256')"
+          }
+
+          # ---- 0. Kill stale deploy scripts left behind by timed-out SSH sessions ----
+          # appleboy/ssh-action closes the SSH channel on command_timeout but does NOT kill the
+          # remote powershell.exe on Windows. A stale run keeps holding its files (this locked
+          # myauth.jar.new and broke the 2026-12-29 rerun) and may even keep restarting Java in
+          # the background, so stop any other deploy-backend.ps1 process before touching files.
+          $staleProcs = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like "*deploy-backend.ps1*" }
+          foreach ($p in $staleProcs) {
+              Write-Host "Stopping stale deploy process PID=$($p.ProcessId)"
+              try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch {
+                  Write-Host "WARN: failed to stop stale PID=$($p.ProcessId): $($_.Exception.Message)"
+              }
+          }
+          if ($staleProcs) { Start-Sleep -Seconds 2 }
+          # Best-effort cleanup of temp / legacy files left by earlier runs (locked ones are skipped)
+          $staleFiles = @()
+          $staleFiles += Get-ChildItem -Path $backendDir -Filter ($jarName + ".dl.*") -ErrorAction SilentlyContinue
+          $legacyNew = Join-Path $backendDir ($jarName + ".new")
+          if (Test-Path $legacyNew) { $staleFiles += Get-Item -Path $legacyNew -ErrorAction SilentlyContinue }
+          foreach ($f in $staleFiles) {
+              if ($null -eq $f -or $f.FullName -eq $tmpJarPath) { continue }
+              try { Remove-Item -Path $f.FullName -Force -ErrorAction Stop; Write-Host "Removed stale $($f.FullName)" } catch { Write-Host "WARN: could not remove stale $($f.FullName): $($_.Exception.Message)" }
+          }
 
           # ---- 0. Idempotent sshd keepalive (write-only, NO service restart) ----
           # Windows OpenSSH sshd_config default path: C:\ProgramData\ssh\sshd_config
@@ -405,32 +440,68 @@ jobs:
 
           # ---- main flow ----
 
-          # 1. Download the latest jar from the GitHub Release to myauth.jar.new
-          #    Downloading to .new (not the official name) avoids a file-lock conflict with the
-          #    running java process. A partial download is a real deployment failure: never
-          #    restart the old jar and report success. Retry with a cache-buster, then fail hard.
+          # 1. Download the latest jar from the GitHub Release into a per-run temp file.
+          #    - curl.exe (built into Windows Server 2019+) replaces Invoke-WebRequest: PS 5.1
+          #      -TimeoutSec does not bound DNS/TLS hangs, while curl has hard connect/total
+          #      limits and --speed-limit/--speed-time aborts stalled transfers within ~30s.
+          #    - The server -> GitHub link in mainland China is unstable (17KB/s..780KB/s, or
+          #      completely stalled), so try GitHub direct first, then China mirrors.
+          #    - Every downloaded file must match the workflow-computed SHA-256 before use.
+          #    - A partial download is a real deployment failure: never restart the old jar and
+          #      report success.
+          $curlExe = Join-Path $env:SystemRoot "System32\curl.exe"
+          if (-not (Test-Path $curlExe)) { $curlExe = "curl.exe" }
+          $sources = @(
+              @{ Name = "github";        Prefix = "" },
+              @{ Name = "ghproxy.net";   Prefix = "https://ghproxy.net/" },
+              @{ Name = "gh-proxy.com";  Prefix = "https://gh-proxy.com/" }
+          )
           $downloadOk = $false
-          for ($attempt = 1; $attempt -le 5; $attempt++) {
-              if (Test-Path $newJarPath) {
-                  Remove-Item -Path $newJarPath -Force -ErrorAction SilentlyContinue
-              }
-              $attemptUrl = "$($releaseUrl)?attempt=$attempt"
-              Write-Host "Downloading from GitHub Release (attempt $attempt/5): $attemptUrl"
-              try {
-                  Invoke-WebRequest -Uri $attemptUrl -OutFile $newJarPath -UseBasicParsing -TimeoutSec 600
-                  $dlSize = (Get-Item $newJarPath).Length
-                  if ($dlSize -ge 60MB) {
-                      Write-Host "Download OK, myauth.jar.new size $dlSize bytes"
-                      $downloadOk = $true
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          for ($round = 1; $round -le 2 -and -not $downloadOk; $round++) {
+              foreach ($src in $sources) {
+                  if ($downloadOk) { break }
+                  if ($sw.Elapsed.TotalMinutes -gt 25) {
+                      Write-Host "WARN: download time budget (25m) exhausted, stopping retries"
                       break
                   }
-                  Write-Host "WARN: download result is only ${dlSize}B, likely incomplete; retrying"
-              } catch {
-                  Write-Host "ERROR: download attempt $attempt failed: $($_.Exception.Message)"
+                  if (Test-Path $tmpJarPath) {
+                      Remove-Item -Path $tmpJarPath -Force -ErrorAction SilentlyContinue
+                  }
+                  $attemptUrl = "$($src.Prefix)$($releaseUrl)?attempt=$round&run=${{ github.run_id }}"
+                  Write-Host "Downloading (round $round/2, source $($src.Name)): $attemptUrl"
+                  try {
+                      $curlArgs = @("-4", "-L", "--fail", "--silent", "--show-error", "--connect-timeout", "15", "--max-time", "720", "--speed-limit", "20480", "--speed-time", "30", "-o", $tmpJarPath, $attemptUrl)
+                      try {
+                          $ErrorActionPreference = "Continue"
+                          & $curlExe @curlArgs
+                          $curlExit = $LASTEXITCODE
+                      } finally {
+                          $ErrorActionPreference = "Stop"
+                      }
+                      if ($curlExit -ne 0) { throw "curl exited with code $curlExit" }
+                      $dlSize = (Get-Item $tmpJarPath).Length
+                      if ($dlSize -lt 60MB) { throw "downloaded file is only ${dlSize}B, likely incomplete" }
+                      $actualSha = (Get-FileHash -Path $tmpJarPath -Algorithm SHA256).Hash.ToLower()
+                      if ($actualSha -ne $expectedSha256) {
+                          throw "sha256 mismatch: expected $expectedSha256 but got $actualSha"
+                      }
+                      Write-Host "Download OK, size $dlSize bytes, sha256 verified"
+                      $downloadOk = $true
+                      break
+                  } catch {
+                      Write-Host "ERROR: download failed (source $($src.Name)): $($_.Exception.Message)"
+                      if (Test-Path $tmpJarPath) {
+                          Remove-Item -Path $tmpJarPath -Force -ErrorAction SilentlyContinue
+                      }
+                  }
               }
           }
           if (-not $downloadOk) {
-              throw "FATAL: could not download a complete myauth.jar after 5 attempts; keeping the existing jar and failing this deployment"
+              if (Test-Path $tmpJarPath) {
+                  Remove-Item -Path $tmpJarPath -Force -ErrorAction SilentlyContinue
+              }
+              throw "FATAL: could not download a complete myauth.jar from any source; keeping the existing jar and failing this deployment"
           }
 
           # 2. Clean stale intermediate files / quarantine broken jars
@@ -473,21 +544,25 @@ jobs:
           # 4. Stop the old process (release the java lock on myauth.jar)
           Stop-MyauthProcess
 
-          # 5. Replace the official jar with .new
-          #    .new was downloaded in step 1 from the GitHub Release. After the old process
-          #    stops, the jar lock is released and .new is atomically moved (renamed) to the
-          #    official myauth.jar. If .new is missing or too small, keep the old jar untouched.
-          if (Test-Path $newJarPath) {
-              $newSize = (Get-Item $newJarPath).Length
+          # 5. Replace the official jar with the verified temp jar
+          #    The temp jar was downloaded and SHA-256 verified in step 1. After the old
+          #    process stops, the jar lock is released and the temp file is moved to the
+          #    official myauth.jar. If the temp jar is missing or too small, keep the old jar.
+          if (Test-Path $tmpJarPath) {
+              $newSize = (Get-Item $tmpJarPath).Length
               if ($newSize -lt 10MB) {
-                  Write-Host "WARN: $newJarPath is only ${newSize}B, likely a broken upload; not replacing this time, keeping the existing jar"
-                  Remove-Item -Path $newJarPath -Force -ErrorAction SilentlyContinue
+                  Write-Host "WARN: $tmpJarPath is only ${newSize}B, likely a broken upload; not replacing this time, keeping the existing jar"
+                  Remove-Item -Path $tmpJarPath -Force -ErrorAction SilentlyContinue
               } else {
-                  Move-Item -Path $newJarPath -Destination $jarPath -Force
-                  Write-Host "Replaced the official jar with .new, current size $newSize bytes"
+                  try {
+                      Move-Item -Path $tmpJarPath -Destination $jarPath -Force -ErrorAction Stop
+                      Write-Host "Replaced the official jar with the downloaded file, current size $newSize bytes"
+                  } catch {
+                      Write-Host "WARN: failed to replace $jarPath ($($_.Exception.Message)); keeping the existing jar"
+                  }
               }
           } else {
-              Write-Host "WARN: $newJarPath not found, skipping jar replacement"
+              Write-Host "WARN: $tmpJarPath not found, skipping jar replacement"
           }
 
           # 6. Start the (possibly replaced) jar
@@ -517,6 +592,8 @@ jobs:
           #    the run as failed for human attention
           throw "FATAL: neither the new nor the rolled-back version started, port $listenPort is not ready; check the server immediately!"
           PS1EOF
+          sed -i "s/__JAR_SHA256__/${JAR_SHA256}/" deploy-backend.ps1
+          grep -n "expectedSha256" deploy-backend.ps1
           ls -la deploy-backend.ps1
 
       # Step 7: generate the production config (config/application.yml) from the whole-file secret.
@@ -573,6 +650,8 @@ jobs:
           username: ${{ secrets.WIN_USER }}
           # Private-key login (key auth mode)
           key: ${{ secrets.WIN_SSH_KEY }}
+          # Must exceed the in-script download budget (25m + one 12m attempt) + java restart/rollback wait
+          command_timeout: 45m
           script: |
             powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${{ secrets.BACKEND_REMOTE_DIR }}\deploy-backend.ps1"
 
@@ -654,6 +733,9 @@ jobs:
           # 1. Package dist into a single tar.gz
           mark "==== Packaging frontend dist ===="
           tar -C myauth-web -czf dist.tar.gz dist
+          # Record the sha256 for the deploy script (baked in later so the server can verify
+          # the download; required because the server may fetch it through a China mirror)
+          sha256sum dist.tar.gz | awk '{print $1}' > dist.sha256
           src_size=$(stat -c%s dist.tar.gz)
           src_size_hr=$(numfmt --to=iec --suffix=B "$src_size" 2>/dev/null || echo "${src_size}B")
           mark "Generated dist.tar.gz ($src_size_hr)"
@@ -685,6 +767,8 @@ jobs:
       # Pull mode (server -> GitHub CDN) avoids the slow cross-border scp upload.
       - name: Generate frontend deploy script (deploy-frontend.ps1)
         run: |
+          TGZ_SHA256=$(awk '{print $1}' dist.sha256)
+          echo "dist.tar.gz sha256: $TGZ_SHA256"
           cat > deploy-frontend.ps1 <<'PS1EOF'
           # deploy-frontend.ps1 - MyAuth frontend deploy script (runs on the Windows server)
           #
@@ -699,25 +783,91 @@ jobs:
 
           # ---- baked-in parameters (injected by the workflow at generation time) ----
           $webDir = "${{ secrets.FRONTEND_REMOTE_DIR }}"
-          $tgz = Join-Path $webDir "dist.tar.gz"
           # Fixed GitHub Release download URL (public repo, anonymous access)
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/download/always-latest/dist.tar.gz"
-          # Cache-buster so a fixed asset name does not serve a stale CDN copy.
-          $downloadUrl = "$($releaseUrl)?run=${{ github.run_number }}"
-          Write-Host "Downloading from Release: $downloadUrl"
-          try {
-              Invoke-WebRequest -Uri $downloadUrl -OutFile $tgz -UseBasicParsing -TimeoutSec 600
-          } catch {
-              throw "Failed to download dist.tar.gz: $($_.Exception.Message)"
+          # Per-run temp file (unique per process id) so a stale run can never lock this target.
+          $tgz = Join-Path $webDir ("dist.tar.gz.dl." + $PID)
+          # SHA-256 injected at generation time; lets us safely fall back to third-party mirrors.
+          $expectedSha256 = "__TGZ_SHA256__"
+
+          if ($expectedSha256 -notmatch '^[0-9a-f]{64}$') {
+              throw "FATAL: expected sha256 was not injected into this script ('$expectedSha256')"
           }
-          if (-not (Test-Path $tgz)) {
-              throw "dist.tar.gz not found at $tgz, frontend download failed"
+
+          # Kill stale deploy scripts left behind by timed-out SSH sessions (same reason as
+          # deploy-backend.ps1): they may still hold dist.tar.gz or keep extracting.
+          $staleProcs = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like "*deploy-frontend.ps1*" }
+          foreach ($p in $staleProcs) {
+              Write-Host "Stopping stale deploy process PID=$($p.ProcessId)"
+              try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch {
+                  Write-Host "WARN: failed to stop stale PID=$($p.ProcessId): $($_.Exception.Message)"
+              }
           }
-          $tgzSize = (Get-Item $tgz).Length
-          if ($tgzSize -lt 1MB) {
-              throw "dist.tar.gz is too small (${tgzSize}B), download incomplete"
+          if ($staleProcs) { Start-Sleep -Seconds 2 }
+          # Best-effort cleanup of temp files left by earlier runs (locked ones are skipped)
+          $staleFiles = @()
+          $staleFiles += Get-ChildItem -Path $webDir -Filter "dist.tar.gz.dl.*" -ErrorAction SilentlyContinue
+          $legacyTgz = Join-Path $webDir "dist.tar.gz"
+          if (Test-Path $legacyTgz) { $staleFiles += Get-Item -Path $legacyTgz -ErrorAction SilentlyContinue }
+          foreach ($f in $staleFiles) {
+              if ($null -eq $f -or $f.FullName -eq $tgz) { continue }
+              try { Remove-Item -Path $f.FullName -Force -ErrorAction Stop; Write-Host "Removed stale $($f.FullName)" } catch { Write-Host "WARN: could not remove stale $($f.FullName): $($_.Exception.Message)" }
           }
-          Write-Host "Download OK, size $tgzSize bytes; extracting to $webDir ..."
+
+          # Download with curl.exe: hard connect/total timeouts, stall detection, GitHub direct
+          # first then China mirrors as fallback, SHA-256 verified before use.
+          $curlExe = Join-Path $env:SystemRoot "System32\curl.exe"
+          if (-not (Test-Path $curlExe)) { $curlExe = "curl.exe" }
+          $sources = @(
+              @{ Name = "github";        Prefix = "" },
+              @{ Name = "ghproxy.net";   Prefix = "https://ghproxy.net/" },
+              @{ Name = "gh-proxy.com";  Prefix = "https://gh-proxy.com/" }
+          )
+          $downloadOk = $false
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          for ($round = 1; $round -le 2 -and -not $downloadOk; $round++) {
+              foreach ($src in $sources) {
+                  if ($downloadOk) { break }
+                  if ($sw.Elapsed.TotalMinutes -gt 15) {
+                      Write-Host "WARN: download time budget (15m) exhausted, stopping retries"
+                      break
+                  }
+                  if (Test-Path $tgz) {
+                      Remove-Item -Path $tgz -Force -ErrorAction SilentlyContinue
+                  }
+                  $attemptUrl = "$($src.Prefix)$($releaseUrl)?run=${{ github.run_number }}&attempt=$round"
+                  Write-Host "Downloading (round $round/2, source $($src.Name)): $attemptUrl"
+                  try {
+                      $curlArgs = @("-4", "-L", "--fail", "--silent", "--show-error", "--connect-timeout", "15", "--max-time", "300", "--speed-limit", "20480", "--speed-time", "30", "-o", $tgz, $attemptUrl)
+                      try {
+                          $ErrorActionPreference = "Continue"
+                          & $curlExe @curlArgs
+                          $curlExit = $LASTEXITCODE
+                      } finally {
+                          $ErrorActionPreference = "Stop"
+                      }
+                      if ($curlExit -ne 0) { throw "curl exited with code $curlExit" }
+                      $tgzSize = (Get-Item $tgz).Length
+                      if ($tgzSize -lt 1MB) { throw "dist.tar.gz is too small (${tgzSize}B), download incomplete" }
+                      $actualSha = (Get-FileHash -Path $tgz -Algorithm SHA256).Hash.ToLower()
+                      if ($actualSha -ne $expectedSha256) {
+                          throw "sha256 mismatch: expected $expectedSha256 but got $actualSha"
+                      }
+                      Write-Host "Download OK, size $tgzSize bytes, sha256 verified; extracting to $webDir ..."
+                      $downloadOk = $true
+                      break
+                  } catch {
+                      Write-Host "ERROR: download failed (source $($src.Name)): $($_.Exception.Message)"
+                      if (Test-Path $tgz) {
+                          Remove-Item -Path $tgz -Force -ErrorAction SilentlyContinue
+                      }
+                  }
+              }
+          }
+          if (-not $downloadOk) {
+              if (Test-Path $tgz) { Remove-Item -Path $tgz -Force -ErrorAction SilentlyContinue }
+              throw "FATAL: could not download a complete dist.tar.gz from any source"
+          }
           # bsdtar extraction: -x extract, -z gzip, -f file;
           # --strip-components 1 removes the outer dist/ directory from the archive so files land
           # directly in the website root; overwrites same-named files and does NOT clear the dir
@@ -725,6 +875,8 @@ jobs:
           Remove-Item -Path $tgz -Force
           Write-Host "Frontend extraction finished"
           PS1EOF
+          sed -i "s/__TGZ_SHA256__/${TGZ_SHA256}/" deploy-frontend.ps1
+          grep -n "expectedSha256" deploy-frontend.ps1
           ls -la deploy-frontend.ps1
 
       # Step 6: upload the tiny deploy script (a few KB) via native scp.
@@ -760,5 +912,7 @@ jobs:
           username: ${{ secrets.WIN_USER }}
           # Private-key login (key auth mode)
           key: ${{ secrets.WIN_SSH_KEY }}
+          # Must exceed the in-script download budget (15m) + extraction time
+          command_timeout: 25m
           script: |
             powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${{ secrets.BACKEND_REMOTE_DIR }}\deploy-frontend.ps1"
