@@ -460,8 +460,9 @@ public class BucketService {
         String kw = keyword == null ? "" : keyword.trim();
         int size = Math.max(1, Math.min(200, limit <= 0 ? 50 : limit));
         if ("soft".equals(type)) {
+            // 注意：ma_user 没有 status 列（软件账号是否可用由授权到期时间 auth_time 控制），不要查 u.status
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT u.from_soft_id, s.name AS soft_name, u.user, u.status " +
+                    "SELECT u.from_soft_id, s.name AS soft_name, u.user " +
                             "FROM ma_user u LEFT JOIN ma_soft s ON s.id = u.from_soft_id " +
                             "WHERE u.user LIKE ? ORDER BY u.id DESC LIMIT " + size, "%" + kw + "%");
             return Map.of("records", rows);

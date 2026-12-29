@@ -463,9 +463,17 @@ export default {
       }).then(res => {
         if (seq !== this.candidateSeq) return
         this.candidateLoading = false
-        if (res && res.success) this.candidates = res.result.records || []
+        if (res && res.success) {
+          this.candidates = (res.result && res.result.records) || []
+        } else {
+          this.candidates = []
+          this.$message.error((res && (res.msg || res.Msg)) || '获取账号列表失败')
+        }
       }).catch(() => {
-        if (seq === this.candidateSeq) this.candidateLoading = false
+        if (seq !== this.candidateSeq) return
+        this.candidateLoading = false
+        this.candidates = []
+        this.$message.error('获取账号列表失败')
       })
     },
     onAccountTypeChange () {
